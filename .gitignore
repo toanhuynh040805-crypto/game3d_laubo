@@ -4,3 +4,9 @@ node_modules/
 *.log
 coverage/
 world.glb
+
+www/
+android/
+ios/
+*.apk
+*.ipa

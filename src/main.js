@@ -1,3 +1,4 @@
+import { openDay, readBook, settle, bookKey } from './career.js'
 import { setupRoom } from './coop.js'
 import { buy, profit, conversation, answer } from './business.js'
 import { ROSTER as staff } from './roster.js'
@@ -11,7 +12,9 @@ import { tryMove, approach, findPath } from './navigation.js'
 const $ = (id) => document.getElementById(id),
   panel = $('panel'),
   g = new Shift()
-let mode = 'normal'
+let mode = 'normal',
+  book = readBook(),
+  persisted = true
 const view = await load($('world')).catch((e) => {
   $('loading').textContent =
     'Không mở được cảnh 3D. Kiểm tra kết nối và WebGL 2 rồi tải lại. ' +
@@ -65,6 +68,8 @@ function menu() {
   $('detail').textContent =
     m.zone + '  ·  ' + m.height.toFixed(2).replace('.', ',') + ' m'
   $('resume').hidden = !read()
+  $('career').textContent =
+    'Ngày ' + book.day + ' · ' + money(book.cash) + '  ›'
 }
 $('prev').onclick = () => {
   index = (index + 10) % 11
@@ -111,6 +116,7 @@ function start(saved) {
   audioStart()
   if (saved) {
     g.s = new Shift(saved.state).s
+    g.s.day ??= book.day
     mode = g.s.mode
     updateMode()
     pos = saved.pos
@@ -118,6 +124,7 @@ function start(saved) {
     index = ROSTER.findIndex((n) => n.id === g.player.id)
   } else {
     g.reset(ROSTER[index].id, mode)
+    openDay(g.s, book)
     pos = [...g.player.home]
     yaw = g.player.id === 7 ? Math.PI : 0
     g.advance(4)
@@ -243,7 +250,7 @@ function drag(el, move, stop) {
   }
 }
 drag($('world'), (dx, dy) => {
-  if (playing) {
+  if (playing || !$('team').hidden) {
     yaw += dx * 0.008
     pitch = Math.max(-1, Math.min(1.4, pitch + dy * 0.008))
   } else angle += dx * 0.012
@@ -262,9 +269,9 @@ drag(
   resetControls,
 )
 addEventListener('keydown', (e) => {
-  if (!panel.open && playing) {
+  if (!panel.open && (playing || !$('team').hidden)) {
     keys[e.code] = 1
-    if (!e.repeat && e.code === 'KeyE') act()
+    if (playing && !e.repeat && e.code === 'KeyE') act()
     if (e.code === 'Escape') pause()
   }
 })
@@ -492,13 +499,26 @@ function tick(dt, now) {
     saveTime = now + 3000
   }
   if (g.s.ended) {
+    book = settle(g.s, book)
+    try {
+      localStorage.setItem(bookKey, JSON.stringify(book))
+      persisted = true
+    } catch {
+      persisted = false
+    }
     save()
     record(true)
     popup(
       g.s.stats.completed >= modes[mode].goal ? 'Hoàn thành ca!' : 'Đã hết ca',
-      report(),
+      report() +
+        '<p>Quỹ sang ngày ' +
+        book.day +
+        ' · ' +
+        money(book.cash) +
+        (persisted ? '' : ' · Không lưu được vào máy') +
+        '</p>',
       [
-        ['Chơi lại', () => start(), true],
+        ['Sang ngày ' + book.day, () => start(), true],
         ['Chọn nhân vật', menu],
       ],
     )
@@ -583,10 +603,32 @@ function tick(dt, now) {
   view.draw(g, pos, yaw, pitch, heading, moving, j?.target, now / 1000)
 }
 let sound = true
-const teamFrame = setupRoom(view, popup, () => ({
-  actor: ROSTER[index].id,
-  mode,
-}))
+const teamFrame = setupRoom(
+  view,
+  popup,
+  () => ({
+    actor: ROSTER[index].id,
+    mode,
+  }),
+  (dt, reset) => {
+    if (reset) {
+      yaw = Math.PI
+      pitch = 0.38
+      resetControls()
+    }
+    yaw += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * dt * 2
+    const x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
+      y = joy[1] + (keys.KeyW || 0) - (keys.KeyS || 0)
+    return {
+      yaw,
+      pitch,
+      move:
+        Math.hypot(x, y) > 0.1
+          ? [Math.sin(yaw + Math.atan2(x, y)), Math.cos(yaw + Math.atan2(x, y))]
+          : [0, 0],
+    }
+  },
+)
 function frame(now) {
   if (teamFrame(now)) {
     ambience(false, false)
@@ -798,4 +840,35 @@ $('talk').onclick = () => {
   ]
   if (Math.random() < 0.5) replies.reverse()
   popup('Khách · ' + t.id, '<p>“' + q + '”</p>', [...replies, ['Để sau']])
+}
+
+$('career').onclick = () => {
+  const lines = book.days
+    .map(
+      (d) =>
+        '<p>Ngày ' +
+        d.day +
+        ' · ' +
+        d.groups +
+        ' nhóm · ' +
+        d.score +
+        ' điểm<br>Thu ' +
+        money(d.sales) +
+        ' · Lãi ' +
+        money(d.net) +
+        '</p>',
+    )
+    .join('')
+  popup(
+    'Sổ kinh doanh',
+    '<p>Quỹ đầu ngày ' +
+      book.day +
+      ' · ' +
+      money(book.cash) +
+      '<br>Tổng số nhóm đã phục vụ · ' +
+      book.total +
+      '</p><p>Kho và bậc đào tạo chuyển sang ngày sau khi kết ca. Lương và người thuê tính theo ngày. Sổ lưu tối đa 30 ca trên máy này.</p>' +
+      (lines || '<p>Chưa kết ca nào.</p>'),
+    [['Đóng']],
+  )
 }

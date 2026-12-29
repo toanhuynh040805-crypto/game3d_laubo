@@ -20,7 +20,24 @@ const MIME = {
 }
 createServer(async (req, res) => {
   try {
-    if (req.url === '/room') return api(req, res)
+    if (req.url === '/room') {
+      if (
+        ['capacitor://localhost', 'https://localhost'].includes(
+          req.headers.origin,
+        )
+      ) {
+        res.setHeader('Access-Control-Allow-Origin', req.headers.origin)
+        res.setHeader('Vary', 'Origin')
+        res.setHeader('Access-Control-Allow-Headers', 'content-type')
+        res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204)
+          res.end()
+          return
+        }
+      }
+      return api(req, res)
+    }
     if (!['GET', 'HEAD'].includes(req.method)) {
       res.writeHead(405)
       res.end()

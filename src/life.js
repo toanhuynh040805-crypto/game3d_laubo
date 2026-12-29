@@ -1,3 +1,4 @@
+import { refinePortrait } from './character.js'
 import * as T from 'three'
 
 // A rain curtain in the open street and beside the terrace.
@@ -103,6 +104,7 @@ export function finishModel(body, id) {
   body.traverse((o) => {
     if (o.userData.anatomical_head) head = o
     if (!o.isMesh) return
+    refinePortrait(o, id)
     const pos = o.geometry.attributes.position
     const name = o.material.name
     if (/tóc|da NV/i.test(name)) {

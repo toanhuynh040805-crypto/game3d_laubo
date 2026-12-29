@@ -477,3 +477,43 @@ h1 {
     left: calc(var(--edge) + 132px);
   }
 }
+#career {
+  font-size: 14px;
+  color: #ffe9b8;
+  padding: 8px 14px;
+  min-height: 38px;
+}
+#teamJobs,
+#teamStatus {
+  left: calc(var(--edge) + 132px);
+  width: calc(100% - 132px - 2 * var(--edge));
+}
+#teamJobs {
+  touch-action: pan-x;
+}
+#remote {
+  font-size: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  width: 100%;
+  margin-top: 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .brand {
+    left: 2%;
+    top: 2%;
+  }
+  .brand h1 {
+    display: none;
+  }
+  #career {
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  .brand h1 {
+    font-size: 32px;
+  }
+}

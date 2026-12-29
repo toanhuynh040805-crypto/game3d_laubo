@@ -587,7 +587,7 @@ export class Shift {
     const a = this.s.assignments.find((a) => a.npc === id)
     if (a) return pointOnPath(a.path, (this.time - a.start) / (a.due - a.start))
     let p = this.s.staffHome[id] || [0, 0]
-    return { x: p[0], y: p[1], yaw: Math.PI }
+    return { x: p[0], y: p[1], yaw: this.s.motion?.[id]?.yaw ?? Math.PI }
   }
   finish() {
     if (this.time < END) return false

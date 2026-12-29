@@ -1,3 +1,4 @@
+import { tryMove } from './src/navigation.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { Shift } from './src/game.js'
 import { ROSTER } from './src/roster.js'
@@ -11,6 +12,16 @@ function advance(room, now) {
   for (const [key, p] of room.players)
     if (now - p.seen > 90000) room.players.delete(key)
   if (room.started) {
+    const s = room.game.s
+    for (const p of room.players.values()) {
+      if (s.assignments.some((a) => a.npc === p.id) || s.ended) continue
+      let dt = Math.max(0, Math.min(now, p.until) - room.tick) / 1000
+      while (dt > 0) {
+        const step = Math.min(0.04, dt) * 3.5
+        s.staffHome[p.id] = tryMove(s.staffHome[p.id], p.dx * step, p.dy * step)
+        dt -= 0.04
+      }
+    }
     let left = Math.min(390, (now - room.tick) / 1000)
     while (left > 0 && !room.game.s.ended) {
       room.game.advance(Math.min(1, left))
@@ -21,7 +32,7 @@ function advance(room, now) {
   room.tick = now
 }
 export function command(
-  { op, code, token, actor, mode, table, type },
+  { op, code, token, actor, mode, table, type, move },
   now = Date.now(),
 ) {
   for (const [k, r] of rooms) if (now - r.tick > 900000) rooms.delete(k)
@@ -55,11 +66,28 @@ export function command(
     players.set(token, {
       id: (free.find((n) => n.id === actor) || free[0]).id,
       seen: now,
+      dx: 0,
+      dy: 0,
+      until: 0,
+      yaw: Math.PI,
     })
   }
   const me = players.get(token)
   check(me, 'Phiên đã hết hạn. Vào lại bằng mã phòng.')
   me.seen = now
+  if (Array.isArray(move) && move.length === 2 && move.every(Number.isFinite)) {
+    const length = Math.max(1, Math.hypot(...move))
+    me.dx = move[0] / length
+    me.dy = move[1] / length
+    me.until = now + 500
+    if (me.dx || me.dy) me.yaw = Math.atan2(me.dx, me.dy)
+  }
+  game.s.motion = Object.fromEntries(
+    [...players.values()].map((p) => [
+      p.id,
+      { yaw: p.yaw, walking: !!(p.dx || p.dy) && p.until > now },
+    ]),
+  )
   const host = players.keys().next().value === token
   if (op === 'start') {
     check(host, 'Chỉ chủ phòng được bắt đầu')
@@ -96,7 +124,12 @@ export async function api(req, res) {
         req.headers['content-type'] === 'application/json',
       'Sai yêu cầu',
     )
-    if (req.headers.origin)
+    if (
+      req.headers.origin &&
+      !['https://localhost', 'capacitor://localhost'].includes(
+        req.headers.origin,
+      )
+    )
       check(
         new URL(req.headers.origin).host === req.headers.host,
         'Sai máy chủ',

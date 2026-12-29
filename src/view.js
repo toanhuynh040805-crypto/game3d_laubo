@@ -222,7 +222,8 @@ export async function load(canvas) {
             : game.staffPosition(m.id)
         const walking = me
           ? moving
-          : game.s.assignments.some((a) => a.npc === m.id)
+          : game.s.motion?.[m.id]?.walking ||
+            game.s.assignments.some((a) => a.npc === m.id)
         m.body.position.set(
           p.x,
           0.03 + (walking ? 0.032 * Math.abs(Math.sin(t * 11 + m.id)) : 0),

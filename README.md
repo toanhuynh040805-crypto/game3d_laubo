@@ -4,7 +4,7 @@ Game 3D một người chơi mô phỏng ca tối từ 17:00 đến tối đa 23
 
 ## Chạy bằng VS Code
 
-Cài Node.js 20 trở lên. Mở Terminal tại thư mục có package.json.
+Cài Node.js 22. Mở Terminal tại thư mục có package.json.
 
 ```sh
 npm ci
@@ -45,11 +45,20 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 3. Chủ phòng bấm **Mở ca**. Mỗi người chọn một phiếu việc trong thanh cuộn ngang. Máy tự điều khiển nhân vật đến nơi, xử lý rồi mở việc kế tiếp. Bất kỳ vai nào cũng có thể nhận phiếu. Các máy cùng chia sẻ bàn, thời gian, điểm và doanh thu. Nếu chọn cùng lúc, máy chủ chỉ giao việc cho một người.
 4. Rời phòng chuyển quyền cho người kế tiếp. Phòng tạm trong bộ nhớ, không khôi phục sau khi tắt máy chủ. Người mất kết nối quá 90 giây có thể cần nhập mã lại. Không đưa máy chủ LAN này lên Internet.
 
-Chơi chung là chế độ phối hợp nhận phiếu, không dùng joystick, không tạm dừng, không có bảng mua hàng hoặc sự kiện lựa chọn của chơi đơn. Máy chủ tự nhập khi thiếu hàng. Âm thanh môi trường dùng trong chơi đơn.
+Ở bản 0.3, chơi chung là chế độ phối hợp nhận phiếu, không dùng joystick, không tạm dừng, không có bảng mua hàng hoặc sự kiện lựa chọn của chơi đơn. Máy chủ tự nhập khi thiếu hàng. Âm thanh môi trường dùng trong chơi đơn.
 
 ### Chơi đơn
 
 - **Quán** hiển thị tồn kho, tổng chi nhập, lương và lãi tiền mặt của ca. Kho mở đầu gồm 10 phần món và 32 ly. Thiếu hàng sẽ nhập gấp và cộng phí. Mỗi lần đào tạo chỉ có tác dụng trong ca, tối đa 3 bậc. NV13–15 là nhân viên tăng cường có thể thuê, trừ người đang chơi. Lương tự trừ vào chi phí.
 - Đứng gần bàn và chọn **Trò chuyện** để trả lời khách một lần mỗi nhóm. Trả lời phù hợp được 15 điểm. Hỗ trợ âm thanh trình duyệt, có thể tắt trong menu tạm dừng.
 - Mưa từ 18:15 đến 19:45 theo đồng hồ mô phỏng. Khách ở hiên chuyển sang bàn trong nhà còn trống nếu có, giữ lại đơn, khay và thanh toán. Xem nhật ký để biết bàn mới.
-- Dữ liệu kinh tế là giả lập. Số liệu theo từng ca, chưa có cơ sở dữ liệu liên ca.
+- Dữ liệu kinh tế là giả lập. Bản 0.4 bổ sung sổ kinh doanh cục bộ.
+
+## 0.4 · Sự nghiệp và bản di động
+
+- Nhấn nút **Ngày** trên màn chọn người để xem quỹ và lịch sử 30 ngày. Vốn ban đầu 3 triệu đồng. Tồn kho và đào tạo được giữ sau mỗi lần kết ca, còn lương và tuyển tăng cường tính lại mỗi ngày. Dữ liệu nằm trong bộ nhớ trình duyệt hoặc ứng dụng, không đồng bộ giữa máy. Chơi chung có ca riêng.
+- Khi chủ phòng mở ca, kéo cần hoặc dùng WASD, vuốt để xoay. Máy chủ kiểm tra vận tốc và đồ vật cản đường. Chọn một phiếu sẽ chuyển sang tự đi làm việc đến khi hoàn tất.
+- Web dùng cùng máy chủ Node. Với Internet dùng HTTPS, một tiến trình duy nhất, lệnh build npm ci và khởi động npm start. Phòng tạm thời mất khi máy chủ khởi động lại. Không dùng mã phòng để chia sẻ thông tin cá nhân.
+- Node 22 và npm ci. npm run mobile tạo gói web trong www. npm run android tạo và đồng bộ dự án Android, mở thư mục android bằng Android Studio, dùng JDK 21, Android SDK 35. Trên Windows chạy cd android rồi .\gradlew.bat assembleDebug. APK ở app/build/outputs/apk/debug/app-debug.apk.
+- Trên Mac có Xcode và CocoaPods, npm run ios rồi npx cap open ios. Chọn Apple Development Team và thiết bị trước khi Run. Bản simulator không thể cài trực tiếp lên iPhone. Không thêm khóa ký ứng dụng vào Git.
+- Chơi đơn trong bản cài dùng nội dung đóng gói sẵn. Chơi chung trong bản cài cần URL HTTPS máy chủ game ở hộp Chơi chung.

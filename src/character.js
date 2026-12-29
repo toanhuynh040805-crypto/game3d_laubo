@@ -25,7 +25,7 @@ export function tailor(body, person) {
         Math.abs(z) < 0.086 &&
         part.material.name.includes('da NV')
       ) {
-        attr.setXYZ(i, x * 0.78, y, z * 0.82)
+        attr.setXYZ(i, x * 0.7, y, z * 0.69)
       } else if (y > 1.38 && Math.abs(x) > 0.14) {
         attr.setY(i, y - (Math.abs(x) - 0.14) * 0.32)
       } else if (
@@ -110,4 +110,42 @@ export function uniform(body, person) {
   )
   print.position.set(0, 1.31, 0.134)
   body.add(print)
+}
+
+// Sculpt shading is generated in model space. The same mesh can turn freely in the studio.
+export function refinePortrait(part, id) {
+  const g = part.geometry,
+    p = g.attributes.position
+  if (
+    !part.name.includes('đầu_điêu_khắc') &&
+    !part.userData.name?.includes('đầu điêu khắc')
+  )
+    return
+  const colors = []
+  const soft = (x, y) => Math.exp(-x * x - y * y)
+  const broad = [7, 8, 17].includes(id)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i),
+      a = Math.abs(x)
+    const face = Math.max(0, Math.min(1, (-z - 0.015) * 25))
+    const cheek = soft((a - 0.055) / 0.031, (y + 0.008) / 0.024) * face
+    const orbit = soft((a - 0.037) / 0.028, (y - 0.022) / 0.017) * face
+    const chin = soft(x / 0.066, (y + 0.084) / 0.034) * face
+    const nose = soft(x / 0.016, (y + 0.014) / 0.018) * face
+    const lip = soft(x / 0.029, (y + 0.046) / 0.012) * face
+    const shade = 1 - 0.19 * orbit - 0.12 * lip - (broad ? 0.095 : 0.035) * chin
+    colors.push(
+      shade + 0.06 * cheek,
+      shade - 0.13 * cheek - 0.09 * nose,
+      shade - 0.085 * cheek - 0.06 * nose,
+    )
+    const bridge = soft(x / 0.012, (y - 0.005) / 0.028) * face
+    p.setZ(i, z - 0.002 * cheek - 0.003 * bridge + 0.0015 * orbit)
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  part.material = part.material.clone()
+  part.material.vertexColors = true
 }

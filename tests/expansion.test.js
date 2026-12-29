@@ -71,3 +71,38 @@ test('Room ownership, unique actors, capacity and duplicate jobs', () => {
   call(host, 'leave', at + 16000)
   assert.equal(call(guest, 'poll', at + 16000).host, true)
 })
+
+import { freshBook, openDay, settle } from '../src/career.js'
+test('Completed shifts carry cash, inventory and training forward exactly once', () => {
+  const book = freshBook(),
+    g = new Shift()
+  g.reset(7)
+  openDay(g.s, book)
+  buy(g.s, 'food')
+  buy(g.s, 'train', 7)
+  buy(g.s, 'hire', 13)
+  assert.equal(settle(g.s, book), book)
+  g.s.ended = true
+  const next = settle(g.s, book)
+  assert.equal(next.cash, book.cash + profit(g.s))
+  assert.equal(settle(g.s, next), next)
+  g.reset(8)
+  openDay(g.s, next)
+  assert.equal(g.s.day, 2)
+  assert.equal(g.s.biz.food, 15)
+  assert.equal(g.s.biz.levels[7], 1)
+  assert.equal(g.s.biz.purchases, 0)
+  assert.deepEqual(g.s.biz.hires, [])
+})
+test('Shared movement is speed limited, visible to teammate and stops on disconnect', () => {
+  const host = command({ op: 'create', mode: 'normal', actor: 7 }, 500)
+  const join = command({ op: 'join', code: host.code, actor: 8 }, 501)
+  const request = (p, op, now, move) =>
+    command({ code: p.code, token: p.token, op, move }, now)
+  const start = request(host, 'start', 510, [0, -200]).state.staffHome[7][1]
+  const moved = request(join, 'poll', 710).state.staffHome[7][1]
+  assert.ok(Math.abs(start - moved - 0.7) < 0.001)
+  const stopped = request(join, 'poll', 2510).state.staffHome[7][1]
+  assert.equal(request(join, 'poll', 3510).state.staffHome[7][1], stopped)
+  assert.equal(request(join, 'poll', 3610).state.motion[7].walking, false)
+})
