@@ -1,0 +1,257 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: radial-gradient(
+    ellipse at 32% 46%,
+    #b77648,
+    #522e29 45%,
+    #191417 85%
+  );
+  color: #fff5de;
+  font: 16px system-ui;
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+canvas,
+section,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+section {
+  pointer-events: none;
+  --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --bottom: max(20px, env(safe-area-inset-bottom));
+}
+button,
+#stick {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+button,
+select {
+  font: 600 15px system-ui;
+  border: 1px solid #ffefcf42;
+  color: inherit;
+  background: #251a18e8;
+  padding: 12px 16px;
+  border-radius: 16px;
+  cursor: pointer;
+  min-height: 46px;
+}
+button:active {
+  transform: scale(0.96);
+}
+button:disabled {
+  opacity: 0.6;
+}
+.gold {
+  background: #ffbd57;
+  color: #321912;
+  border-color: #ffda9b;
+  box-shadow: 0 5px 18px #17070440;
+}
+#loading {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.brand,
+#choice {
+  position: absolute;
+  left: 56%;
+  width: min(38%, 360px);
+}
+.brand {
+  top: 13%;
+}
+small {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #ffd08b;
+  font-weight: 800;
+}
+h1,
+h2,
+p {
+  margin: 5px 0 12px;
+}
+h1 {
+  font:
+    700 clamp(48px, 7vw, 108px) / 1 Georgia,
+    serif;
+  letter-spacing: -0.06em;
+}
+h2 {
+  font-size: 30px;
+}
+#choice {
+  bottom: 13%;
+}
+.row,
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row button {
+  flex: 1;
+}
+#zoom {
+  flex: 3;
+}
+#choice > button,
+dialog > button {
+  width: 100%;
+  margin-top: 9px;
+}
+header,
+#tip,
+#actions,
+#stick {
+  position: absolute;
+}
+header {
+  left: var(--edge);
+  right: var(--edge);
+  top: max(10px, env(safe-area-inset-top));
+  justify-content: space-between;
+}
+#stats,
+#tip {
+  background: #201613e8;
+  border-radius: 16px;
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 14px;
+}
+#tip {
+  top: calc(max(10px, env(safe-area-inset-top)) + 55px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  color: #ffda90;
+}
+#stick {
+  touch-action: none;
+  bottom: var(--bottom);
+  left: var(--edge);
+  width: 118px;
+  height: 118px;
+  border: 2px solid #fff9;
+  border-radius: 50%;
+  background: #24181166;
+  display: grid;
+  place-items: center;
+}
+i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffe1abda;
+}
+#actions {
+  bottom: var(--bottom);
+  right: var(--edge);
+  display: grid;
+  gap: 8px;
+  max-width: 53%;
+}
+dialog {
+  background: #291d19;
+  color: #fff3dd;
+  border: 1px solid #fbc78055;
+  border-radius: 24px;
+  width: min(430px, 92vw);
+  max-height: 85dvh;
+  padding: 22px;
+}
+dialog::backdrop {
+  background: #11080799;
+}
+dialog p {
+  line-height: 1.5;
+}
+select {
+  max-width: 100%;
+  width: 100%;
+  margin-bottom: 6px;
+}
+@media (orientation: portrait) {
+  body {
+    background: radial-gradient(
+      ellipse at 50% 34%,
+      #b77648,
+      #522e29 40%,
+      #191417 78%
+    );
+  }
+  .brand,
+  #choice {
+    left: 7%;
+    width: 86%;
+    text-align: center;
+  }
+  .brand {
+    top: max(3%, env(safe-area-inset-top));
+  }
+  #choice {
+    bottom: var(--bottom);
+  }
+  h2 {
+    font-size: 24px;
+  }
+  #stats {
+    font-size: 12px;
+    padding: 9px;
+  }
+  #choice p {
+    font-size: 14px;
+  }
+}
+@media (max-height: 560px) {
+  .brand {
+    top: 4%;
+  }
+  h1 {
+    font-size: 38px;
+  }
+  #choice {
+    bottom: 4%;
+  }
+  h2,
+  p {
+    margin: 2px 0;
+    font-size: 16px;
+  }
+  button {
+    padding: 8px;
+  }
+  #choice > button {
+    margin-top: 4px;
+  }
+}
+body {
+  height: 100dvh;
+  margin: 0;
+}
+html {
+  background: #1e1616;
+}
+@media (orientation: portrait) {
+  #menu {
+    background: linear-gradient(transparent 51%, #160e0bc9 76%, #190f0e 100%);
+  }
+}

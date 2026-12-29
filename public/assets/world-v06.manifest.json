@@ -1,0 +1,122 @@
+{
+  "format": "glb+gzip",
+  "compressedBytes": 5816927,
+  "uncompressedBytes": 30282968,
+  "chunks": [
+    {
+      "file": "world-v06.part00.bin",
+      "size": 262144,
+      "sha256": "9dc4ee1c3ae7b740ad0aa0857a9f788138f9a02a7edd51e690e80efd416040af"
+    },
+    {
+      "file": "world-v06.part01.bin",
+      "size": 262144,
+      "sha256": "e32a87913ca0699f2b005e07377f99b32edaa35f63dd28a2782e980bb3f49edb"
+    },
+    {
+      "file": "world-v06.part02.bin",
+      "size": 262144,
+      "sha256": "9d3188078abc9a09396b5f351a0848aabeb0869188c7a474b4dcbb9dfdf76608"
+    },
+    {
+      "file": "world-v06.part03.bin",
+      "size": 262144,
+      "sha256": "35e657293bca9c8e024d97b3ec265526ecca764dddd87c2455daa809aad62203"
+    },
+    {
+      "file": "world-v06.part04.bin",
+      "size": 262144,
+      "sha256": "5376655a82c61c68c59807e822dcc45a59d88240a512420bf469685b4b713091"
+    },
+    {
+      "file": "world-v06.part05.bin",
+      "size": 262144,
+      "sha256": "ce0eab82d640cd74f5304fcf85e191abf78891f55e819331f4b3747e2aeb65a7"
+    },
+    {
+      "file": "world-v06.part06.bin",
+      "size": 262144,
+      "sha256": "ea179b2bfdbf092fbceec0b288a4a2083ec77c9f09176e92bba09090431c8090"
+    },
+    {
+      "file": "world-v06.part07.bin",
+      "size": 262144,
+      "sha256": "2d50c9170fc92dad01cb619bf0c2e475f0a87dd2f6e1c8e0e5d2ccdba0c31ac5"
+    },
+    {
+      "file": "world-v06.part08.bin",
+      "size": 262144,
+      "sha256": "bdb2d752de2ff47f6c18ade951b52b3fd64b4dcea2bf11c889239c9a0dfd0e98"
+    },
+    {
+      "file": "world-v06.part09.bin",
+      "size": 262144,
+      "sha256": "2878150423dcfcebed8cbabeb08b03e6ebb8b6fa9d9b6f9fec93cc5619bb98e2"
+    },
+    {
+      "file": "world-v06.part10.bin",
+      "size": 262144,
+      "sha256": "ac1702d6076dcc72fa08ff8e143190d09b1670787ea538056167554bdf044575"
+    },
+    {
+      "file": "world-v06.part11.bin",
+      "size": 262144,
+      "sha256": "9b0d9428cb3ea618e4db1fb451af0494d621543cd5e46eb167dcc8f2d8033a88"
+    },
+    {
+      "file": "world-v06.part12.bin",
+      "size": 262144,
+      "sha256": "7272ba94d9850d1203a4562002db37d5718b165098ebea74e4d9e8d13e82c5eb"
+    },
+    {
+      "file": "world-v06.part13.bin",
+      "size": 262144,
+      "sha256": "4547a638dfe724d34de0ef20c9f1ee5afd6b946d634ee1479962ea0a194c1382"
+    },
+    {
+      "file": "world-v06.part14.bin",
+      "size": 262144,
+      "sha256": "a83c15f1bbf7fae360ee79998d03fbd8fb596f54d561b618c356d4554cf1c516"
+    },
+    {
+      "file": "world-v06.part15.bin",
+      "size": 262144,
+      "sha256": "fc064305f83954a6922432535df919300a23b5cdcba34c315bf7395d7cacaf5e"
+    },
+    {
+      "file": "world-v06.part16.bin",
+      "size": 262144,
+      "sha256": "8bb0e245e761660415bbd11d3f7bd054e1fdc08adf712ffabe93805122031cbd"
+    },
+    {
+      "file": "world-v06.part17.bin",
+      "size": 262144,
+      "sha256": "bcfe350858f869c3af5b2859b70962bd151df02aeb64c16b2b0057e5dae39a10"
+    },
+    {
+      "file": "world-v06.part18.bin",
+      "size": 262144,
+      "sha256": "47d1ec2b630810347d7a1ab5302615a997b6b107fafb9997a4339e046c5ee754"
+    },
+    {
+      "file": "world-v06.part19.bin",
+      "size": 262144,
+      "sha256": "954059fd8e69bcd568a0b393a296a89f165d7cd3312882114b859925e58371c5"
+    },
+    {
+      "file": "world-v06.part20.bin",
+      "size": 262144,
+      "sha256": "e01a1b12267d24a10636a214d0fe42e946c21f45e8dd8842dfe12af0a615dfed"
+    },
+    {
+      "file": "world-v06.part21.bin",
+      "size": 262144,
+      "sha256": "7947a7cd2671d548905d6e07b87235477877d24fb8162c6bf87521adbda834e7"
+    },
+    {
+      "file": "world-v06.part22.bin",
+      "size": 49759,
+      "sha256": "5c9df3017d40c2c82a5da09e05e57c21f389cabd22f2965a23103a5d360a8267"
+    }
+  ]
+}

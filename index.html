@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+  /><title>Nhà Gỗ • Ca tối</title>
+  <link rel="stylesheet" href="src/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/",
+        "fflate": "./node_modules/fflate/esm/browser.js"
+      }
+    }
+  </script>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="loading">Đang mở cửa Nhà Gỗ…</div>
+    <section id="menu" hidden>
+      <div class="brand">
+        <small>TIỆM LẨU BÒ　 /　 SÀI GÒN</small>
+        <h1>Nhà Gỗ</h1>
+      </div>
+      <div id="choice">
+        <small id="role"></small>
+        <h2 id="name"></h2>
+        <p id="detail"></p>
+        <div class="row">
+          <button id="prev">‹</button><button id="zoom">Cận mặt</button
+          ><button id="next">›</button>
+        </div>
+        <button class="gold" id="play">Vào ca tối　→</button
+        ><button id="resume" hidden>Chơi tiếp</button>
+      </div>
+    </section>
+    <section id="hud" hidden>
+      <header>
+        <button id="pause">Ⅱ</button><b id="stats"></b
+        ><button id="speed">×1</button>
+      </header>
+      <div id="tip"></div>
+      <div id="stick"><i></i></div>
+      <div id="actions">
+        <button id="list">Công việc</button
+        ><button id="action" class="gold"></button>
+      </div>
+    </section>
+    <dialog id="panel"></dialog>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
