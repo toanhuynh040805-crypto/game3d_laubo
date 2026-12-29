@@ -1,3 +1,4 @@
+import { modes, incidents, decide, support } from './challenge.js'
 import { load } from './view.js'
 import { ROSTER, ROLE_LABEL } from './roster.js'
 import { Shift, JOB_LABEL } from './game.js'
@@ -6,6 +7,7 @@ import { tryMove, approach, findPath } from './navigation.js'
 const $ = (id) => document.getElementById(id),
   panel = $('panel'),
   g = new Shift()
+let mode = 'normal'
 const view = await load($('world')).catch((e) => {
   $('loading').textContent =
     'Không mở được cảnh 3D. Kiểm tra kết nối và WebGL 2 rồi tải lại. ' +
@@ -91,7 +93,8 @@ function popup(title, body, buttons) {
   resetControls()
 }
 panel.oncancel = (e) => {
-  if (g.s.ended) e.preventDefault()
+  if (playing && (g.s.ended || g.time >= incidents[g.s.incident]?.at))
+    e.preventDefault()
 }
 const tasks = {
   manager: 'Chọn việc để tự làm hoặc phân công cho nhân viên.',
@@ -103,11 +106,13 @@ const tasks = {
 function start(saved) {
   if (saved) {
     g.s = new Shift(saved.state).s
+    mode = g.s.mode
+    updateMode()
     pos = saved.pos
     yaw = saved.yaw
     index = ROSTER.findIndex((n) => n.id === g.player.id)
   } else {
-    g.reset(ROSTER[index].id)
+    g.reset(ROSTER[index].id, mode)
     pos = [...g.player.home]
     yaw = g.player.id === 7 ? Math.PI : 0
     g.advance(4)
@@ -126,7 +131,7 @@ function start(saved) {
   save()
   if (!saved)
     popup(
-      'Phục vụ 10 nhóm khách',
+      'Phục vụ ' + modes[mode].goal + ' nhóm khách',
       '<p>' +
         tasks[g.player.role] +
         '</p><p>Chạm nút vàng để tự đi đến nơi, chạm lần nữa để làm việc. Kéo bên trái để đi, vuốt trên cảnh để nhìn quanh.</p><p>Ca kết thúc muộn nhất lúc 23:30.</p>',
@@ -150,7 +155,9 @@ function report() {
   return (
     '<p>' +
     s.completed +
-    ' / 10 nhóm đã thanh toán · ' +
+    ' / ' +
+    modes[mode].goal +
+    ' nhóm đã thanh toán · ' +
     s.lost +
     ' nhóm bỏ về</p><p>Doanh thu ' +
     money(s.revenue) +
@@ -158,6 +165,14 @@ function report() {
     s.satisfaction +
     '% · ' +
     s.score +
+    ' điểm</p><p>Chuỗi tốt nhất ×' +
+    g.s.best +
+    ' · VIP nhanh ' +
+    g.s.vips +
+    '<br>Tiền boa ' +
+    money(g.s.tips) +
+    ' · Kỷ lục ' +
+    record() +
     ' điểm</p>'
   )
 }
@@ -166,6 +181,14 @@ function pause() {
   save()
   popup('Tạm dừng', report() + '<p>' + tasks[g.player.role] + '</p>', [
     ['Tiếp tục', null, true],
+    [
+      'Đồ họa · ' + (low ? 'Tiết kiệm' : 'Chi tiết'),
+      () => {
+        low = view.quality()
+        pause()
+      },
+    ],
+    ['Nhật ký ca', journal],
     ['Lưu và về menu', menu],
   ])
 }
@@ -295,7 +318,13 @@ function go(j) {
 $('list').onclick = () => {
   let q = jobs()
   let rows = q.map((j) => [
-    j.table + ' · ' + label(j) + ' · ' + j.patience + '%',
+    (g.table(j.table).vip ? 'VIP ' : '') +
+      j.table +
+      ' · ' +
+      label(j) +
+      ' · ' +
+      j.patience +
+      '%',
     () => {
       if (near(j)) {
         selected = j.key
@@ -429,13 +458,30 @@ function tick(dt, now) {
   }
   if (g.s.ended) {
     save()
+    record(true)
     popup(
-      g.s.stats.completed >= 10 ? 'Hoàn thành ca!' : 'Đã hết ca',
+      g.s.stats.completed >= modes[mode].goal ? 'Hoàn thành ca!' : 'Đã hết ca',
       report(),
       [
         ['Chơi lại', () => start(), true],
         ['Chọn nhân vật', menu],
       ],
+    )
+    return
+  }
+  const incident = incidents[g.s.incident]
+  if (incident && g.time >= incident.at) {
+    popup(
+      incident.title,
+      '<p>' + incident.text + '</p>',
+      incident.choices.map((c, i) => [
+        c,
+        () => {
+          decide(g, i)
+          save()
+        },
+        !i,
+      ]),
     )
     return
   }
@@ -468,7 +514,15 @@ function tick(dt, now) {
     }
   }
   $('stats').textContent =
-    clock(g.time) + '　' + g.s.stats.completed + '/10　★ ' + g.s.stats.score
+    clock(g.time) +
+    '　' +
+    g.s.stats.completed +
+    '/' +
+    modes[mode].goal +
+    '　★ ' +
+    g.s.stats.score
+  $('help').textContent = 'Hỗ trợ · ' + g.s.help
+  $('help').disabled = !g.s.help
   $('action').disabled = !j
   $('action').textContent = !j
     ? 'Chờ việc'
@@ -482,7 +536,13 @@ function tick(dt, now) {
     now < until
       ? notice
       : j
-        ? j.table + ' · ' + label(j) + '　' + j.patience + '%'
+        ? (g.table(j.table).vip ? 'VIP ' : '') +
+          j.table +
+          ' · ' +
+          label(j) +
+          '　' +
+          j.patience +
+          '%'
         : g.s.events[0]?.message || 'Đợi khách'
   view.draw(g, pos, yaw, pitch, heading, moving, j?.target, now / 1000)
 }
@@ -497,3 +557,94 @@ function frame(now) {
 $('loading').hidden = true
 menu()
 requestAnimationFrame(frame)
+
+let low = false
+function record(write = false) {
+  try {
+    const key = 'nha-go-best-' + mode + '-' + g.player.role
+    let high = Number(localStorage.getItem(key) || 0)
+    if (write && high < g.s.stats.score) {
+      high = g.s.stats.score
+      localStorage.setItem(key, high)
+    }
+    return high
+  } catch {
+    return 0
+  }
+}
+function updateMode() {
+  $('mode').textContent = modes[mode].name + ' · ' + modes[mode].goal + ' nhóm'
+}
+$('mode').onclick = () =>
+  popup(
+    'Chọn ca',
+    '<p>Bàn và món thay đổi mỗi lượt. Thu tiền trong 78 phút mô phỏng để giữ chuỗi tiền boa. Khách VIP thưởng thêm 60 điểm.</p>',
+    Object.entries(modes).map(([id, m]) => [
+      m.name + ' · ' + m.goal + ' / ' + m.count + ' nhóm',
+      () => {
+        mode = id
+        updateMode()
+      },
+      mode === id,
+    ]),
+  )
+$('help').onclick = () =>
+  popup(
+    'Hỗ trợ · ' + g.s.help + ' lượt',
+    '<p>Áp dụng cho cả quán. Chỉ trừ lượt khi có tác dụng.</p>',
+    [
+      ['Ưu tiên món và nước đang làm', () => use('prep'), true],
+      ['Trấn an khách đang chờ', () => use('wait')],
+      ['Đóng'],
+    ],
+  )
+function use(k) {
+  const ok = support(g, k)
+  notice = ok ? 'Đã hỗ trợ toàn quán' : 'Chưa có việc phù hợp'
+  until = performance.now() + 1800
+  save()
+}
+function journal() {
+  popup(
+    'Nhật ký ca',
+    g.s.events
+      .slice(0, 16)
+      .map((e) => '<p>' + clock(e.minute) + ' · ' + e.message + '</p>')
+      .join(''),
+    [['Quay lại', pause]],
+  )
+}
+$('map').onclick = () => {
+  const q = jobs()
+  let html =
+    '<p>Chạm bàn màu vàng để đi làm việc. Màu xanh là bàn có khách, màu nâu là bàn chưa có việc cho bạn.</p><div class="floor">'
+  for (const t of g.s.tables) {
+    const j = q.find((j) => j.table === t.id)
+    html +=
+      '<button data-id="' +
+      t.id +
+      '" class="' +
+      (j ? 'gold' : t.party ? 'occupied' : '') +
+      '" ' +
+      (j ? '' : 'disabled') +
+      ' style="grid-column:' +
+      (t.rot ? 1 : 5 - ((Number(t.id.slice(1)) - 1) % 4)) +
+      ';grid-row:' +
+      (t.rot
+        ? 29 - Number(t.id.slice(1))
+        : 6 - Math.floor((Number(t.id.slice(1)) - 1) / 4)) +
+      '">' +
+      t.id +
+      '</button>'
+  }
+  popup('Sơ đồ bàn', html + '</div><p>Hiên bên　 ·　 Cửa chính</p>', [['Đóng']])
+  for (const b of panel.querySelectorAll('[data-id]'))
+    b.onclick = () => {
+      const j = q.find((j) => j.table === b.dataset.id)
+      panel.close()
+      route = []
+      selected = j.key
+      if (!near(j)) go(j)
+      else act()
+    }
+}

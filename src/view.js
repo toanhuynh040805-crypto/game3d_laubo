@@ -1,8 +1,9 @@
+import { decorate, street } from './lighting.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'fflate'
 import { ROSTER } from './roster.js'
-import { tailor, footShadow } from './character.js'
+import { tailor, uniform, footShadow } from './character.js'
 
 export async function load(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -11,18 +12,20 @@ export async function load(canvas) {
     studio = new T.Scene()
   scene.background = new T.Color(0x242239)
   for (const s of [scene, studio]) {
-    s.add(new T.HemisphereLight(0xffeddc, 0xffc19b, 1.95))
-    let light = new T.DirectionalLight(0xfff1de, 2)
+    s.add(new T.HemisphereLight(0xffedde, 0x94859b, 1.52))
+    let light = new T.DirectionalLight(0xffeddb, 1.85)
     light.position.set(4, 7, 4)
     s.add(light)
-    const rim = new T.DirectionalLight(0xffd69a, 1.4)
+    const rim = new T.DirectionalLight(0xffcc85, 1.6)
     rim.position.set(-3, 3, -4)
     s.add(rim)
   }
+  studio.add(new T.HemisphereLight(0xfff5e9, 0xffcca2, 1.6))
+  let low = false
   function resize() {
     renderer.setPixelRatio(
       Math.min(
-        1.6,
+        low ? 0.85 : 1.6,
         devicePixelRatio,
         Math.sqrt(1500000 / (innerWidth * innerHeight)),
       ),
@@ -58,10 +61,12 @@ export async function load(canvas) {
   root.updateMatrixWorld()
   const crew = {},
     guests = {},
+    settings = {},
     fans = []
   root.traverse((o) => {
     const u = o.userData,
       n = u.name || o.name
+    if (n.includes('hotpot and settings')) settings[n.slice(0, 3)] = o
     if (u.gameplay_type === 'Staff') crew[u.staff_id] = o
     if (u.role === 'customer') {
       const id = n.match(/T\d+/)?.[0]
@@ -73,6 +78,8 @@ export async function load(canvas) {
       m.metalness *= 0.3
     }
   })
+  street(scene)
+  const updateLight = decorate(scene, root)
   const shadow = footShadow()
   // Render identical seats in batches, preserving the mirrored parent transform.
   const groups = new Map()
@@ -96,6 +103,7 @@ export async function load(canvas) {
   const models = ROSTER.map((r) => {
     const body = crew[r.id]
     tailor(body, r)
+    uniform(body, r)
     body.add(shadow.clone())
     return { body, ...r }
   })
@@ -129,9 +137,13 @@ export async function load(canvas) {
   disk(0.29, 0.035, 0, 0x653821)
   const pot = disk(0.2, 0.16, 0.1, 0xd0bd99)
   const soup = disk(0.185, 0.012, 0.18, 0xc34918)
-  const cups = [-1, 0, 1].map((i) => {
+  const cups = [0, 1, 2, 3].map((i) => {
     let m = disk(0.065, 0.19, 0.11, 0x91cac7)
-    m.position.x = i * 0.15
+    m.position.set(
+      ((i % 2) - 0.5) * 0.18,
+      0.11,
+      (Math.floor(i / 2) - 0.5) * 0.18,
+    )
     return m
   })
   function animate(obj, t, id, moving) {
@@ -154,7 +166,25 @@ export async function load(canvas) {
           : 0
     })
   }
+  // Capture a defocused view of the actual room once for the character stage.
+  camera.position.set(0, 1.45, 1.5)
+  camera.lookAt(0, 2.3, -10)
+  renderer.render(scene, camera)
+  const back = document.createElement('canvas')
+  back.width = 640
+  back.height = 360
+  back.getContext('2d').drawImage(canvas, 0, 0, 640, 360)
+  document.body.style.setProperty(
+    '--room',
+    'url(' + back.toDataURL('image/jpeg', 0.85) + ')',
+  )
+
   return {
+    quality() {
+      low = !low
+      resize()
+      return low
+    },
     show(index, angle, close, t) {
       preview.forEach((o, i) => (o.visible = i === index))
       const o = preview[index],
@@ -162,7 +192,7 @@ export async function load(canvas) {
       animate(o, t, index, false)
       o.rotation.set(0, Math.PI + angle, 0)
       const portrait = innerWidth < innerHeight,
-        depth = ((close ? 0.54 : 2.18) * (portrait ? 2.05 : 1.26) * h) / 1.8
+        depth = ((close ? 0.54 : 1.93) * (portrait ? 2.05 : 1.26) * h) / 1.8
       camera.position.set(0, close ? h * 0.927 : h * 0.51, depth)
       camera.rotation.set(0, 0, 0)
       camera.setViewOffset(
@@ -177,6 +207,7 @@ export async function load(canvas) {
     },
     draw(game, pos, yaw, pitch, heading, moving, target, t) {
       camera.clearViewOffset()
+      updateLight(game, t)
       for (const m of models) {
         const me = m.id === game.player.id,
           p = me
@@ -194,6 +225,11 @@ export async function load(canvas) {
         animate(m.body, t, m.id, walking)
       }
       for (const table of game.s.tables) {
+        const plates = settings[table.id]
+        if (plates) {
+          plates.visible = table.order?.food.status === 'delivered'
+          plates.scale.setScalar(1)
+        }
         const group = guests[table.id] || []
         group.forEach((o, i) => {
           o.visible = i < table.party
@@ -213,7 +249,9 @@ export async function load(canvas) {
       tray.visible = !!game.s.carry
       if (tray.visible) {
         pot.visible = soup.visible = game.s.carry.kind === 'food'
-        cups.forEach((c) => (c.visible = !pot.visible))
+        cups.forEach(
+          (c, i) => (c.visible = !pot.visible && i < game.s.carry.qty),
+        )
         heading = -crew[game.player.id].rotation.y
         tray.rotation.y = -heading
         tray.position.set(

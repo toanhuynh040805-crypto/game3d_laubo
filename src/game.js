@@ -1,3 +1,4 @@
+import { modes, plan } from './challenge.js'
 import { TABLES, STATION, MENU, MENU_BY_ID, STATUS, clock } from './layout.js'
 import { ROSTER } from './roster.js'
 import { approach, findPath, pathLength, pointOnPath } from './navigation.js'
@@ -46,7 +47,7 @@ const groupSchedule = [
 const priority = { bill: 0, food: 1, drink: 2, order: 3, clean: 4 }
 export class Shift {
   constructor(saved = null) {
-    this.s = saved ? copy(saved) : this.fresh()
+    this.s = saved ? { ...this.fresh(), ...copy(saved) } : this.fresh()
     this.notices = []
     if (saved && saved.version !== VERSION)
       throw Error('Phiên lưu không tương thích')
@@ -54,6 +55,16 @@ export class Shift {
   fresh(playerId = 8) {
     return {
       version: VERSION,
+      mode: 'normal',
+      plan: copy(groupSchedule),
+      help: 3,
+      incident: 0,
+      cook: 1,
+      bonus: 0,
+      combo: 0,
+      best: 0,
+      tips: 0,
+      vips: 0,
       playerId,
       minute: 0,
       arrivalIndex: 0,
@@ -74,8 +85,12 @@ export class Shift {
       ended: false,
     }
   }
-  reset(playerId = 8) {
+  reset(playerId = 8, mode = null, seed = Date.now()) {
     this.s = this.fresh(playerId)
+    if (mode) {
+      this.s.mode = mode
+      this.s.plan = plan(mode, seed)
+    }
     this.notices = []
     this.advance(0)
     this.log('Ca làm việc bắt đầu lúc 17:00.')
@@ -102,7 +117,7 @@ export class Shift {
   locked(id, type) {
     return this.s.assignments.some((a) => a.table === id && a.type === type)
   }
-  spawn(id) {
+  spawn(id, a = {}) {
     let t = this.table(id)
     if (!t || t.status !== 'empty')
       t = this.s.tables.find(
@@ -112,12 +127,14 @@ export class Shift {
       this.log('Không còn bàn trống.', 'warn')
       return
     }
-    const i = this.s.arrivalIndex,
+    const i = a.menu ?? this.s.arrivalIndex,
       food = MENU.foods[(i * 3 + 1) % MENU.foods.length],
       drink = MENU.drinks[(i + 1) % MENU.drinks.length],
       party = Math.min(t.seats, 2 + (i % 3))
     Object.assign(t, {
       status: 'arriving',
+      vip: !!a.vip,
+      entered: this.time,
       party,
       since: this.time,
       patience: 100,
@@ -142,11 +159,11 @@ export class Shift {
     const old = this.time
     this.s.minute = Math.min(OVERTIME, this.time + Math.max(0, delta))
     while (
-      this.s.arrivalIndex < groupSchedule.length &&
-      groupSchedule[this.s.arrivalIndex].minute <= this.time
+      this.s.arrivalIndex < this.s.plan.length &&
+      this.s.plan[this.s.arrivalIndex].minute <= this.time
     ) {
-      let a = groupSchedule[this.s.arrivalIndex++]
-      this.spawn(a.id)
+      let a = this.s.plan[this.s.arrivalIndex++]
+      this.spawn(a.id, a)
     }
     for (const t of this.s.tables) {
       if (t.status === 'arriving' && this.time >= t.arrival.end) {
@@ -177,12 +194,18 @@ export class Shift {
           t.status === 'waiting' ? 100 : t.status === 'ordered' ? 128 : 100
         t.patience = Math.max(
           0,
-          100 - Math.floor(((this.time - t.since) / limit) * 100),
+          100 -
+            Math.floor(
+              ((this.time - t.since) /
+                (limit * (modes[this.s.mode].patience + this.s.bonus))) *
+                100,
+            ),
         )
       }
       if (['waiting', 'ordered'].includes(t.status) && t.patience <= 0) {
         if (this.s.carry?.table === t.id) this.s.carry = null
         this.s.stats.lost++
+        this.s.combo = 0
         this.s.stats.satisfaction = Math.max(0, this.s.stats.satisfaction - 12)
         this.s.stats.score = Math.max(0, this.s.stats.score - 20)
         t.status = 'dirty'
@@ -257,7 +280,7 @@ export class Shift {
         id: food,
         qty: foodQty,
         status: 'preparing',
-        readyAt: this.time + f.prep + foodQty,
+        readyAt: this.time + f.prep * this.s.cook + foodQty,
       },
       drink: {
         id: drink,
@@ -353,6 +376,13 @@ export class Shift {
       return { ok: false, message: 'Không có hóa đơn chờ xác nhận.' }
     this.s.stats.revenue += t.order.total
     this.s.stats.completed++
+    const quick = this.time - (t.entered ?? t.since) <= 78
+    this.s.combo = quick ? this.s.combo + 1 : 0
+    this.s.best = Math.max(this.s.best, this.s.combo)
+    const tip = quick ? Math.min(5, this.s.combo) * 5000 : 0
+    this.s.tips += tip
+    if (t.vip && quick) this.s.vips++
+    this.s.stats.score += tip / 1000 + (quick && t.vip ? 60 : 0)
     this.s.stats.score += 30
     this.s.stats.satisfaction = Math.min(100, this.s.stats.satisfaction + 2)
     t.status = 'dirty'

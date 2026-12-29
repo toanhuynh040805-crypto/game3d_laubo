@@ -49,3 +49,36 @@ test('Unattended guests leave and shift ends', () => {
   for (let i = 0; i < 390; i++) g.advance(1)
   assert.ok(g.s.ended && g.s.stats.lost > 0)
 })
+
+import { modes, plan, incidents, decide, support } from '../src/challenge.js'
+test('All difficulty schedules are unique, playable and finish before close', () => {
+  for (const [id, m] of Object.entries(modes)) {
+    const g = new Shift()
+    g.reset(7, id, 123)
+    assert.deepEqual(g.s.plan, plan(id, 123))
+    assert.equal(new Set(g.s.plan.map((x) => x.id)).size, m.count)
+    while (!g.s.ended) {
+      if (g.time >= incidents[g.s.incident]?.at) decide(g, 0)
+      for (const j of g.jobs()) if (!j.locked) g.assign(j.table, j.type)
+      g.advance(1)
+    }
+    assert.ok(g.s.stats.completed >= m.goal, id)
+    assert.equal(g.s.incident, 3)
+    assert.ok(g.s.tips > 0)
+  }
+})
+test('Support charges, incident choices and streaks survive reload', () => {
+  const g = new Shift()
+  g.reset(16, 'rush', 888)
+  assert.equal(support(g, 'prep'), false)
+  assert.equal(g.s.help, 3)
+  g.advance(8)
+  assert.equal(support(g, 'wait'), true)
+  g.advance(50)
+  decide(g, 1)
+  decide(g, 1)
+  const resumed = new Shift(g.snapshot())
+  assert.equal(resumed.s.incident, 1)
+  assert.equal(resumed.s.help, 2)
+  assert.deepEqual(resumed.s.plan, g.s.plan)
+})

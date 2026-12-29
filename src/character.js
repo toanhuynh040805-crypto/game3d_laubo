@@ -62,3 +62,52 @@ export function footShadow() {
   shadow.position.y = 0.018
   return shadow
 }
+
+// Printed apron and shirt details stay attached as the actor turns.
+export function uniform(body, person) {
+  const badge = document.createElement('canvas')
+  badge.width = 384
+  badge.height = 128
+  const ctx = badge.getContext('2d')
+  ctx.fillStyle = '#2b1815'
+  ctx.fillRect(0, 0, 384, 128)
+  ctx.strokeStyle = '#ffce78'
+  ctx.lineWidth = 6
+  ctx.strokeRect(5, 5, 374, 118)
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#ffdf9a'
+  ctx.font = 'bold 60px sans-serif'
+  ctx.fillText(person.id === 7 ? 'QUẢN LÝ' : person.name, 192, 88, 348)
+  const map = new T.CanvasTexture(badge)
+  map.colorSpace = T.SRGBColorSpace
+  const tag = new T.Mesh(
+    new T.PlaneGeometry(0.118, 0.039),
+    new T.MeshBasicMaterial({ map }),
+  )
+  tag.position.set(0.09, 1.31, -0.14)
+  tag.rotation.y = Math.PI
+  body.add(tag)
+  const fabric = document.createElement('canvas')
+  fabric.width = 512
+  fabric.height = 256
+  const c = fabric.getContext('2d')
+  c.textAlign = 'center'
+  c.fillStyle = person.id === 7 ? '#62312a' : '#f8d9a0'
+  c.font = 'bold 42px sans-serif'
+  c.fillText('T I Ệ M   L Ẩ U   B Ò', 256, 80)
+  c.font = 'bold 92px Georgia'
+  c.fillText('NHÀ GỖ', 256, 180)
+  c.fillRect(85, 203, 342, 5)
+  const logo = new T.CanvasTexture(fabric)
+  logo.colorSpace = T.SRGBColorSpace
+  const print = new T.Mesh(
+    new T.PlaneGeometry(0.26, 0.13),
+    new T.MeshBasicMaterial({
+      map: logo,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  print.position.set(0, 1.31, 0.134)
+  body.add(print)
+}
