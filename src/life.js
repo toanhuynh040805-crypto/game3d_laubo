@@ -59,7 +59,7 @@ export function guestFace(o) {
   mouth.position.set(0, 1.102, -0.119)
   mouth.rotation.z = Math.PI * 1.1
   o.add(mouth)
-  return (t, table, person) => {
+  return (t, table, person, recoil = 0) => {
     const happy = ['Vui vẻ', 'Hài lòng', 'Thích thú', 'Háo hức'].includes(
       person?.mood,
     )
@@ -70,12 +70,15 @@ export function guestFace(o) {
       (!happy && table.patience < 42)
     mouth.rotation.z = unhappy ? 0.1 * Math.PI : 1.1 * Math.PI
     mouth.position.y = unhappy ? 1.073 : 1.102
-    mouth.scale.y = happy ? 0.8 : 0.36
+    mouth.scale.y = recoil ? 0.36 + recoil * 0.9 : happy ? 0.8 : 0.36
+    mouth.scale.x = 1 - recoil * 0.37
     for (const eye of eyes)
-      eye.scale.y = Math.max(
-        0.001,
-        Math.min(0.014, Math.abs(((t + o.id) % 3.5) - 1.4) * 0.15),
-      )
+      eye.scale.y =
+        (1 - 0.92 * recoil) *
+        Math.max(
+          0.001,
+          Math.min(0.014, Math.abs(((t + o.id) % 3.5) - 1.4) * 0.15),
+        )
   }
 }
 

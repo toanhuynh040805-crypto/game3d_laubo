@@ -85,3 +85,30 @@ test('Room keeps session after 95 seconds offline and syncs gestures', () => {
   assert.equal(send(0, 'poll').state.poses[8].key, 'jump')
   assert.equal(play(1, 'pose', 'kick').result.ok, false)
 })
+import { tableName } from '../src/social.js'
+test('Custom labels survive sync, normalization and a new shift without changing IDs', () => {
+  const { send, play } = lobby(7, 8)
+  const draft = layoutOf({ s: send(0, 'poll').state })
+  assert.equal(draft[0].name, '1')
+  draft[0].name = '  Hiên   trái  '
+  draft[1].name = 'VIP 02'
+  assert.ok(play(0, 'layout', draft).result.ok)
+  const s = send(1, 'poll').state
+  assert.equal(tableName(s.tables[0]), 'Hiên trái')
+  assert.equal(tableName(s.tables[1]), 'VIP 02')
+  assert.equal(s.tables[1].id, 'T02')
+  for (const name of [
+    '',
+    'HIÊN TRÁI',
+    'Hiên trái'.normalize('NFD'),
+    '<svg>',
+    'A'.repeat(25),
+  ]) {
+    draft[1].name = name
+    assert.equal(play(0, 'layout', draft).result.ok, false)
+    assert.equal(tableName(send(1, 'poll').state.tables[1]), 'VIP 02')
+  }
+  const g = new Shift()
+  g.reset(7, 'normal', 42, layoutOf({ s }))
+  assert.equal(tableName(g.table('T02')), 'VIP 02')
+})

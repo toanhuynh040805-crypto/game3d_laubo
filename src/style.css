@@ -598,3 +598,32 @@ dialog {
     min-height: 38px;
   }
 }
+.floor {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.floor button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.18;
+}
+#tip,
+#action,
+dialog h2,
+dialog button {
+  overflow-wrap: anywhere;
+}
+#action {
+  max-width: min(42vw, 220px);
+}
+#hud.closeup #tip {
+  top: auto;
+  bottom: var(--bottom);
+  max-width: 84%;
+  font-size: 13px;
+}
+#hud.closeup :is(#talk, #emote, #actions, #stick, #biz, #help, #map) {
+  visibility: hidden;
+}
+#hud.closeup #stats {
+  opacity: 0;
+}

@@ -124,6 +124,10 @@ export function resolveCase(g, actor, id, key) {
   p.mood = good ? 'Hài lòng' : 'Thất vọng'
   p.reaction =
     good && !valid ? (p.humble ? 'kneel' : 'bow') : good ? 'cheer' : 'recoil'
+  if (strikes.includes(key)) {
+    p.strike = key
+    s.poses[actor].origin = [...s.staffHome[actor]]
+  }
   p.at = g.time
   const text = good
     ? valid
@@ -135,35 +139,49 @@ export function resolveCase(g, actor, id, key) {
   g.log('NV' + actor + ' · ' + message, good ? 'success' : 'warn')
   return { ok: good, message }
 }
+
+export const cleanName = (value) =>
+  typeof value === 'string'
+    ? value.normalize('NFC').trim().replace(/\s+/gu, ' ')
+    : ''
+export const nameKey = (value) => cleanName(value).toLocaleLowerCase('vi')
+export function tableName(t) {
+  if (!t) return ''
+  return cleanName(t.name) || String(t.number ?? Number(t.id.slice(1)))
+}
 export function editTables(g, edits) {
   if (!Array.isArray(edits) || edits.length !== g.s.tables.length) return false
-  const labels = new Set()
+  const names = new Set(),
+    draft = []
   for (const [i, t] of g.s.tables.entries()) {
     const e = edits[i]
+    if (!e || typeof e.off !== 'boolean' || (e.off && t.status !== 'empty'))
+      return false
+    const name =
+      e.name === undefined &&
+      Number.isInteger(e.number) &&
+      e.number >= 1 &&
+      e.number <= 999
+        ? String(e.number)
+        : cleanName(e.name)
     if (
-      !e ||
-      !Number.isInteger(e.number) ||
-      e.number < 1 ||
-      e.number > 999 ||
-      labels.has(e.number) ||
-      typeof e.off !== 'boolean' ||
-      (e.off && t.status !== 'empty')
+      !name ||
+      name.length > 24 ||
+      !/[\p{L}\p{N}]/u.test(name) ||
+      /[<>"&\p{Cc}\p{Cf}]/u.test(name) ||
+      names.has(nameKey(name))
     )
       return false
-    labels.add(e.number)
+    names.add(nameKey(name))
+    draft.push({
+      name,
+      off: e.off,
+      number: /^[1-9]\d{0,2}$/.test(name) ? Number(name) : i + 1,
+    })
   }
-  if (!edits.some((e, i) => !e.off && !g.s.tables[i].rot)) return false
-  g.s.tables.forEach((t, i) =>
-    Object.assign(
-      t,
-      edits[i].off
-        ? { off: true, number: edits[i].number }
-        : { off: false, number: edits[i].number },
-    ),
-  )
+  if (!draft.some((e, i) => !e.off && !g.s.tables[i].rot)) return false
+  g.s.tables.forEach((t, i) => Object.assign(t, draft[i]))
   return true
 }
-export const tableName = (t) =>
-  t?.number ? 'T' + String(t.number).padStart(2, '0') : t?.id
 export const layoutOf = (g) =>
-  g.s.tables.map((t, i) => ({ number: t.number || i + 1, off: !!t.off }))
+  g.s.tables.map((t) => ({ name: tableName(t), off: !!t.off }))

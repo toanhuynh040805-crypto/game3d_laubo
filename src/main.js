@@ -1,5 +1,12 @@
 import { operate, covers } from './actions.js'
-import { layoutOf, tableName, moves, strikes } from './social.js'
+import {
+  layoutOf,
+  tableName,
+  cleanName,
+  nameKey,
+  moves,
+  strikes,
+} from './social.js'
 let online = false
 import { openDay, readBook, settle, bookKey } from './career.js'
 import { setupRoom } from './coop.js'
@@ -335,6 +342,7 @@ const label = (j) =>
         : JOB_LABEL[j.type]
 function perform(cmd, ...args) {
   if (online) return net.play(cmd, args)
+  if (cmd === 'case') g.s.staffHome[g.player.id] = [...pos]
   const result = operate(g, cmd, ...args)
   if (cmd === 'layout' && result.ok)
     try {
@@ -494,7 +502,8 @@ $('action').onclick = act
 function tick(dt, now) {
   const rain = g.s.biz.rain,
     moved = g.s.biz.relocated.length
-  if (!online) g.advance(dt * speed)
+  const closeup = $('hud').classList.contains('closeup')
+  if (!online) g.advance(dt * (closeup ? 1 : speed))
   if (rain !== g.s.biz.rain || moved !== g.s.biz.relocated.length) {
     route = []
     selected = ''
@@ -502,7 +511,7 @@ function tick(dt, now) {
       ? 'Mưa · ' +
         (g.s.biz.relocated
           .slice(moved)
-          .map((pair) => pair.join(' → '))
+          .map((pair) => display(pair.join(' → ')))
           .join(', ') || 'Khách vào sảnh')
       : 'Mưa đã tạnh'
     until = now + 3200
@@ -570,6 +579,11 @@ function tick(dt, now) {
   yaw += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * dt * 2
   let x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
     y = joy[1] + (keys.KeyW || 0) - (keys.KeyS || 0)
+  if (closeup) {
+    x = 0
+    y = 0
+    route = []
+  }
   let moving = false,
     d = dt * 3.5 * (1 + 0.15 * (g.s.biz.levels[g.player.id] || 0))
   if (Math.hypot(x, y) > 0.1) {
@@ -623,7 +637,7 @@ function tick(dt, now) {
           '　' +
           j.patience +
           '%'
-        : g.s.events[0]?.message || 'Đợi khách'
+        : display(g.s.events[0]?.message || 'Đợi khách')
   const guest = nearGuest(),
     issues = g.s.tables.filter(pending).length
   $('map').textContent = issues ? 'Sơ đồ · ! ' + issues : 'Sơ đồ'
@@ -772,7 +786,7 @@ function floor(edit) {
       g.s.tables.filter((t) => !t.off).length +
       '/28',
     (edit
-      ? '<p>Chọn vị trí để đổi số hoặc đóng/mở bàn trống.</p><div class="floor">' +
+      ? '<p>Chọn vị trí để đổi tên hoặc đóng/mở bàn trống.</p><div class="floor">' +
         html.split('class="floor">')[1]
       : html) + '</div><p>Hiên bên　 ·　 Cửa chính　 ·　 ! Phản ánh</p>',
     [
@@ -789,25 +803,25 @@ function floor(edit) {
         const draft = layoutOf(g),
           slot = draft[g.s.tables.indexOf(t)]
         popup(
-          'Vị trí ' + t.id,
+          'Đặt tên bàn · ' + tableName(t),
           '<p>' +
             t.area +
             ' · ' +
             t.seats +
-            ' chỗ</p><label>Số bàn <input type="number" id="code" min="1" max="999" value="' +
-            slot.number +
+            ' chỗ</p><label>Tên bàn <input type="text" id="code" maxlength="24" placeholder="Ví dụ: Hiên A, VIP 2" value="' +
+            slot.name +
             '"></label><p><label><input type="checkbox" id="off" ' +
             (slot.off ? 'checked ' : '') +
             (t.status !== 'empty' ? 'disabled' : '') +
-            '> Đóng bàn</label></p><p>Chọn số đã dùng để hoán đổi hai bàn.</p>',
+            '> Đóng bàn</label></p><p>Tối đa 24 ký tự. Nhập tên đã dùng để hoán đổi hai bàn.</p>',
           [
             [
               'Lưu',
               () => {
-                const n = Number($('code').value),
-                  other = draft.find((e) => e.number === n)
-                if (other) other.number = slot.number
-                slot.number = n
+                const n = cleanName($('code').value),
+                  other = draft.find((e) => nameKey(e.name) === nameKey(n))
+                if (other) other.name = slot.name
+                slot.name = n
                 slot.off = $('off').checked
                 perform('layout', draft)
               },
@@ -981,7 +995,7 @@ function talk(t) {
   const pick = (ok) => {
     if (online) return net.play('answer', [t.id, ok])
     answer(g, t, ok)
-    notice = g.s.events[0].message
+    notice = display(g.s.events[0].message)
     until = performance.now() + 2200
     cue(ok)
     save()

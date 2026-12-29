@@ -52,8 +52,8 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 
 ### Sơ đồ và khách hàng
 
-- Quản lý vào **Sơ đồ → Chỉnh sơ đồ**, chọn vị trí, nhập 1–999 để đổi số hoặc hoán đổi với bàn khác. Đóng bàn trống để thay đổi số bàn phục vụ, giữ ít nhất một bàn sảnh. 28 vị trí đồ gỗ cố định. Sơ đồ chơi đơn lưu trên máy, sơ đồ phòng chỉ áp dụng trong ca chung.
-- Dùng **Hành động** khi đang chơi. Mỗi khách có tính cách và tâm trạng riêng. Chạm bàn có dấu ! để đi đến, bấm **Phản ánh**, đối chiếu chứng cứ rồi phản hồi người đại diện. Đúng cách +25, sai −10, khiêu khích hoặc cười chê −25, đánh khách −50. Điểm ứng xử cá nhân có thể âm. Mỗi phản ánh chỉ tính một lần.
+- Quản lý vào **Sơ đồ → Chỉnh sơ đồ**, chọn vị trí, nhập tên như “VIP 2”, “Hiên trái” hoặc “A03” (tối đa 24 ký tự). Tên đã có sẽ đổi chỗ với bàn đang chọn. Số ban đầu không có tiền tố. Mã T01–T28 chỉ dùng nội bộ. Đóng bàn trống để thay đổi số bàn phục vụ, giữ ít nhất một bàn sảnh. 28 vị trí đồ gỗ cố định. Sơ đồ chơi đơn lưu trên máy, sơ đồ phòng chỉ áp dụng trong ca chung.
+- Dùng **Hành động** khi đang chơi. Mỗi khách có tính cách và tâm trạng riêng. Chạm bàn có dấu ! để đi đến, bấm **Phản ánh**, đối chiếu chứng cứ rồi phản hồi người đại diện. Đúng cách +25, sai −10, khiêu khích hoặc cười chê −25, đánh khách −50. Điểm ứng xử cá nhân có thể âm. Mỗi phản ánh chỉ tính một lần. Cảnh phản ứng chọn khách đang ngồi gần nhất, chuyển góc máy cận và trả điều khiển sau động tác.
 
 ### Chơi đơn
 

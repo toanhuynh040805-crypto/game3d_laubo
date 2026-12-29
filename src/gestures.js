@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { tableName } from './social.js'
+import { tableName, strikes } from './social.js'
 export function pose(model, action, time, t, moving) {
   const u = action ? (time - action.start) / 2 : 2
-  const k = u >= 0 && u < 1 ? action.key : ''
+  const k = u >= 0 && u < 1 && !strikes.includes(action.key) ? action.key : ''
   const body = model.body
   const pulse = k ? Math.sin(Math.PI * u) : 0,
     beat = Math.sin(u * Math.PI * 6) * pulse
@@ -51,22 +51,6 @@ export function pose(model, action, time, t, moving) {
       body.position.y += 0.09 * Math.abs(beat)
       arm = 1.3 * beat
       break
-    case 'kick':
-      leg = 1.46 * pulse ** 5
-      body.rotation.x = 0.16 * pulse
-      break
-    case 'head':
-      head = -0.75 * pulse ** 4
-      body.rotation.x = -0.35 * pulse ** 4
-      break
-    case 'punch':
-      arm = 1.65 * pulse ** 4
-      body.rotation.x = -0.14 * pulse
-      break
-    case 'slap':
-      arm = 1.9 * pulse
-      body.rotation.y += 0.75 * Math.sin(2 * Math.PI * u) * pulse
-      break
   }
   model.swing(t, moving, arm, k === 'cheer' || k === 'jump')
   if (k)
@@ -94,20 +78,20 @@ export function react(o, p, time) {
 }
 export function signs(scene) {
   const cache = new Map()
-  return (table, pos) => {
+  return (table, pos, hide = false) => {
     const issue = table.party && table.person?.issue && !table.person.closed
     const text = issue
       ? '! ' + tableName(table)
       : table.off
         ? 'ĐÓNG'
-        : table.number
+        : table.name || table.number
           ? tableName(table)
           : ''
     let sign = cache.get(table.id)
     if (!sign && !text) return
     if (!sign) {
       const c = document.createElement('canvas')
-      c.width = 256
+      c.width = 512
       c.height = 96
       const map = new T.CanvasTexture(c)
       map.colorSpace = T.SRGBColorSpace
@@ -118,18 +102,23 @@ export function signs(scene) {
       scene.add(sign)
       cache.set(table.id, sign)
     }
-    sign.visible = !!text && Math.hypot(pos[0] - table.x, pos[1] - table.y) < 7
+    sign.visible =
+      !hide && !!text && Math.hypot(pos[0] - table.x, pos[1] - table.y) < 7
     sign.position.set(table.x, issue ? 1.94 : 1.17, -table.y)
     if (sign.name !== text) {
       sign.name = text
       const map = sign.material.map,
         ctx = map.image.getContext('2d')
       ctx.fillStyle = issue ? '#a83421' : table.off ? '#4a403b' : '#14544b'
-      ctx.fillRect(0, 0, 256, 96)
+      ctx.fillRect(0, 0, 512, 96)
       ctx.fillStyle = '#fff2ca'
       ctx.font = 'bold 61px sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(text, 128, 71)
+      const wide = ctx.measureText(text).width > 240
+      sign.scale.x = wide ? 1.53 : 0.86
+      if (!wide) ctx.scale(2, 1)
+      ctx.fillText(text, wide ? 256 : 128, 70, wide ? 486 : 240)
+      ctx.resetTransform()
       map.needsUpdate = true
     }
   }

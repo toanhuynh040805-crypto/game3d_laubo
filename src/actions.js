@@ -26,7 +26,8 @@ export function operate(g, cmd, ...args) {
       ? ok('Đã cập nhật sơ đồ')
       : {
           ok: false,
-          message: 'Kiểm tra số trùng, bàn bận và giữ một bàn trong sảnh',
+          message:
+            'Tên cần chữ hoặc số, tối đa 24 ký tự, không trùng. Giữ một bàn trong sảnh.',
         }
   if (cmd === 'pose')
     return !strikes.includes(id) && typeof id === 'string'

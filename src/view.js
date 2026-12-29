@@ -1,3 +1,4 @@
+import { armRig, director } from './contact.js'
 import { pose, react, signs } from './gestures.js'
 import { shower, guestFace, finishModel } from './life.js'
 import { decorate, street } from './lighting.js'
@@ -81,6 +82,7 @@ export async function load(canvas) {
       m.metalness *= 0.3
     }
   })
+  const staged = director(guests)
   const rain = shower(scene),
     expressions = new Map()
   for (const group of Object.values(guests))
@@ -112,7 +114,12 @@ export async function load(canvas) {
     tailor(body, r)
     uniform(body, r)
     body.add(shadow.clone())
-    return { body, swing: finishModel(body, r.id), ...r }
+    return {
+      body,
+      rig: armRig(body, r.id),
+      swing: finishModel(body, r.id),
+      ...r,
+    }
   })
   const preview = models.map((m) => {
     let o = m.body.clone()
@@ -196,6 +203,8 @@ export async function load(canvas) {
       preview.forEach((o, i) => (o.visible = i === index))
       const o = preview[index],
         h = models[index].height
+      staged.clear()
+      models[index].rig.reset()
       models[index].swing(t, false)
       animate(o, t, index, false)
       o.rotation.set(0, Math.PI + angle, 0)
@@ -217,7 +226,11 @@ export async function load(canvas) {
       camera.clearViewOffset()
       updateLight(game, t)
       rain(game.s.biz.rain, t)
+      staged.begin()
+      const reacting = new Map(),
+        impacts = new Set()
       for (const m of models) {
+        m.rig.reset()
         const me = m.id === game.player.id,
           p = me
             ? { x: pos[0], y: pos[1], yaw: heading }
@@ -243,10 +256,14 @@ export async function load(canvas) {
             targetTable.x - p.x,
             targetTable.y - p.y,
           )
-        pose(m, action, game.time, t, walking)
+        const clip = staged.play(m, action, targetTable, game.time, t, me)
+        if (clip) {
+          reacting.set(clip.guest, clip)
+          impacts.add(targetTable.id)
+        } else pose(m, action, game.time, t, walking)
       }
       for (const table of game.s.tables) {
-        badge(table, pos)
+        badge(table, pos, impacts.has(table.id))
         const plates = settings[table.id]
         if (plates) {
           plates.visible = table.order?.food.status === 'delivered'
@@ -255,9 +272,11 @@ export async function load(canvas) {
         const group = guests[table.id] || []
         group.forEach((o, i) => {
           const guest = i ? table.others?.[i - 1] : table.person
-          react(o, guest, game.time)
+          react(o, guest?.strike ? null : guest, game.time)
+          const clip = reacting.get(o)
+          const recoil = clip ? staged.response(clip) : 0
           o.visible = i < table.party
-          if (o.visible) expressions.get(o)(t, table, guest)
+          if (o.visible) expressions.get(o)(t, table, guest, recoil)
           if (o.visible)
             o.scale.setScalar(table.status === 'arriving' ? 0.001 : 1)
         })
@@ -266,6 +285,7 @@ export async function load(canvas) {
       const [x, y] = pos
       if (
         !(game.time - game.s.poses?.[game.player.id]?.start < 2) &&
+        !staged.focus &&
         !moving &&
         target &&
         Math.hypot(x - target.x, y - target.y) < 1.7
@@ -276,7 +296,7 @@ export async function load(canvas) {
           0,
         )
       }
-      tray.visible = !!game.s.carry
+      tray.visible = !!game.s.carry && !staged.focus
       if (tray.visible) {
         pot.visible = soup.visible = game.s.carry.kind === 'food'
         cups.forEach(
@@ -290,7 +310,7 @@ export async function load(canvas) {
           -y - 0.48 * Math.cos(heading),
         )
       }
-      marker.visible = !!target
+      marker.visible = !!target && !staged.focus
       if (target) {
         marker.position.set(target.x, 1.65 + Math.sin(t * 3) * 0.1, -target.y)
         marker.rotation.y = t * 2
@@ -302,6 +322,18 @@ export async function load(canvas) {
         -y + d * Math.cos(yaw),
       )
       camera.lookAt(x + Math.sin(yaw) * 1.1, 0.96, -y - Math.cos(yaw) * 1.1)
+      staged.cameraShot(camera)
+      document.getElementById('hud').classList.toggle('closeup', !!staged.focus)
+      if (staged.focus?.sec >= 1.04) {
+        const line = {
+          punch: 'Sao lại đánh tôi?',
+          kick: 'Đau quá! Gọi quản lý đi!',
+          head: 'Trời ơi! Anh chị làm gì vậy?',
+          slap: 'Tôi sẽ phản ánh với quán!',
+        }
+        document.getElementById('tip').textContent =
+          'Khách · “' + line[staged.focus.key] + '”  −50 ★'
+      }
       renderer.render(scene, camera)
     },
   }
