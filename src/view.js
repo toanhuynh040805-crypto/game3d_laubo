@@ -332,7 +332,11 @@ export async function load(canvas) {
           slap: 'Tôi sẽ phản ánh với quán!',
         }
         document.getElementById('tip').textContent =
-          'Khách · “' + line[staged.focus.key] + '”  −50 ★'
+          staged.focus.counter && staged.focus.sec >= 2.19
+            ? (staged.focus.counter === 'push'
+                ? 'Khách đẩy bạn lùi lại!'
+                : 'Khách gạt tay bạn ra!') + '  ·  −50 ★'
+            : 'Khách · “' + line[staged.focus.key] + '”  −50 ★'
       }
       renderer.render(scene, camera)
     },

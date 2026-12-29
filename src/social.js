@@ -1,3 +1,4 @@
+import { scenario, counterFor } from './complaints.js'
 export const moves = {
   jump: 'Nhảy',
   dance: 'Nhảy múa',
@@ -48,9 +49,15 @@ export function personality(rand = Math.random) {
       rand() <
       [0.1, 0.45, 0.2, 0.12, 0.08, 0.66, 0.08, 0.33, 0.28, 0.04, 0.14, 0.74][i],
     humble: rand() < 0.38,
+    style:
+      rand() < (i === 3 ? 0.88 : 0.52)
+        ? rand() < (i === 3 ? 0.85 : 0.48)
+          ? 'tease'
+          : 'odd'
+        : null,
   }
 }
-export function updateMood(t, now) {
+export function updateMood(t, now, deck) {
   if (t.party)
     for (const guest of t.others || []) {
       if (t.status === 'eating') guest.mood = 'Thích thú'
@@ -59,32 +66,16 @@ export function updateMood(t, now) {
     }
   const p = t.person
   if (!p || !t.party || t.status === 'arriving' || p.closed) return
-  const wait = now - t.entered
-  if (!p.issue) {
-    if (p.mistaken && wait >= 7 && wait < 60)
-      p.issue =
-        t.status === 'waiting'
-          ? {
-              valid: false,
-              text: 'Tôi đợi hơn một tiếng rồi!',
-              proof: 'Mới vào quán ' + Math.floor(wait) + ' phút.',
-            }
-          : {
-              valid: false,
-              text: 'Tôi đã thanh toán rồi, sao vẫn còn hóa đơn?',
-              proof: 'Phiếu bàn chưa ghi nhận khoản thu nào.',
-            }
-    else if (
-      ['waiting', 'ordered', 'bill'].includes(t.status) &&
-      now - t.since >= p.limit
-    )
-      p.issue = {
-        valid: true,
-        text: 'Tôi chờ quá lâu rồi. Cho tôi gặp quản lý!',
-        proof: 'Đã chờ ' + Math.floor(now - t.since) + ' phút ở bước này.',
-      }
-  }
-  if (p.issue) p.mood = t.patience < 40 ? 'Giận dữ' : 'Bực mình'
+  if (!p.issue) p.issue = scenario(t, now, Math.random, deck)
+  if (p.issue)
+    p.mood =
+      p.issue.kind === 'tease'
+        ? 'Tinh nghịch'
+        : p.issue.kind === 'odd'
+          ? 'Tò mò'
+          : t.patience < 40
+            ? 'Giận dữ'
+            : 'Bực mình'
   else if (t.status === 'eating') p.mood = 'Thích thú'
   else if (t.status === 'bill') p.mood = 'Sốt ruột'
 }
@@ -99,17 +90,24 @@ export function gesture(g, actor, key, table) {
   s.poses[actor] = { key, start: g.time, table }
   return { ok: true, message: moves[key] }
 }
-export function resolveCase(g, actor, id, key) {
+export function resolveCase(g, actor, id, key, rand = Math.random) {
   const t = g.table(id),
     p = t?.person,
     s = g.s
   if (!p?.issue || p.closed || !t.party)
     return { ok: false, message: 'Phản ánh đã đóng' }
   const rude = ['taunt', 'laugh', ...strikes].includes(key)
-  if (!rude && !['check', 'sorry', 'bow', 'kneel'].includes(key))
+  const special = !!p.issue.reply
+  if (
+    !(special && key === 'respond') &&
+    !rude &&
+    !['check', 'sorry', 'bow', 'kneel'].includes(key)
+  )
     return { ok: false, message: 'Hãy chọn cách phản hồi' }
   const valid = p.issue.valid
-  const good = !rude && (valid ? key !== 'check' : key === 'check')
+  const good =
+    !rude &&
+    (special ? key === 'respond' : valid ? key !== 'check' : key === 'check')
   const penalty = strikes.includes(key) ? 50 : rude ? 25 : good ? 0 : 10
   const delta = good ? 25 : -penalty
   s.personal ??= {}
@@ -123,17 +121,35 @@ export function resolveCase(g, actor, id, key) {
   p.closed = true
   p.mood = good ? 'Hài lòng' : 'Thất vọng'
   p.reaction =
-    good && !valid ? (p.humble ? 'kneel' : 'bow') : good ? 'cheer' : 'recoil'
+    good && !valid && !special
+      ? p.humble
+        ? 'kneel'
+        : 'bow'
+      : good
+        ? 'cheer'
+        : 'recoil'
   if (strikes.includes(key)) {
     p.strike = key
+    p.counter = counterFor(p, rand)
+    if (p.counter) {
+      p.mood = 'Phẫn nộ'
+      s.poses[actor].counter = p.counter
+    }
     s.poses[actor].origin = [...s.staffHome[actor]]
   }
   p.at = g.time
-  const text = good
-    ? valid
-      ? 'Khách chấp nhận lời xin lỗi'
-      : 'Khách nhận nhầm và ' + (p.humble ? 'quỳ xin lỗi' : 'cúi đầu xin lỗi')
-    : 'Khách gửi đánh giá xấu về quán'
+  const text = p.counter
+    ? p.counter === 'push'
+      ? 'Khách đẩy nhân viên lùi lại và báo quản lý'
+      : 'Khách gạt tay nhân viên và báo quản lý'
+    : good && special
+      ? '“' + p.issue.response + '”'
+      : good
+        ? valid
+          ? 'Khách chấp nhận lời xin lỗi'
+          : 'Khách nhận nhầm và ' +
+            (p.humble ? 'quỳ xin lỗi' : 'cúi đầu xin lỗi')
+        : 'Khách gửi đánh giá xấu về quán'
   const message =
     t.id + ' · ' + text + ' · ' + (delta > 0 ? '+' : '') + delta + ' điểm'
   g.log('NV' + actor + ' · ' + message, good ? 'success' : 'warn')

@@ -158,14 +158,70 @@ export function reach(model, key) {
   const contact = point(tip, hip, rotation(X, lean)).multiplyScalar(s)
   return { lean, angle, contact, gap: head ? 0.1 : kick ? 0.19 : 0.139 }
 }
+
+export function counterTiming(sec, kind) {
+  if (!kind) return { clock: sec, ready: 0, thrust: 0, stagger: 0 }
+  // Insert a beat between the first recoil and the return to the aisle.
+  const clock = sec < 1.64 ? sec : Math.max(1.64, sec - 1.48)
+  const ready = ease(1.35, 1.97, sec) * (1 - ease(2.93, 3.18, sec))
+  const thrust = ease(1.89, 2.19, sec) * (1 - ease(2.25, 2.62, sec))
+  const stagger = ease(2.19, 2.52, sec) * (1 - ease(2.67, 3.18, sec))
+  return { clock, ready, thrust, stagger }
+}
+// The seated GLB has one merged mesh. Weight the sleeve and forearm around
+// their bind segment, excluding the torso and face even for mirrored seats.
+function guestArms(guest) {
+  const parts = []
+  guest.traverse((o) => {
+    if (!o.isMesh || !/^Áo khách|^Da nhân vật/.test(o.material.name)) return
+    const skin = o.material.name.startsWith('Da'),
+      pos = o.geometry.attributes.position,
+      vs = []
+    for (let i = 0; i < pos.count; i++) {
+      const v = new V().fromBufferAttribute(pos, i),
+        side = Math.sign(v.x)
+      if (v.y > 0.94 || v.y < 0.6 || !side) continue
+      const shoulder = new V(side * 0.165, 0.89, 0)
+      const elbow = new V(side * 0.19, 0.67, -0.15)
+      const bone = new T.Line3(shoulder, elbow)
+      if (
+        !skin &&
+        bone.closestPointToPoint(v, true, new V()).distanceTo(v) > 0.056
+      )
+        continue
+      vs.push({ i, v, side, shoulder, elbow: skin ? elbow : null })
+    }
+    if (vs.length) parts.push({ pos, vs })
+  })
+  const temp = new V()
+  return (kind, amount) => {
+    for (const { pos, vs } of parts) {
+      for (const { i, v, side, shoulder, elbow } of vs) {
+        const a = kind === 'push' ? amount : side === 1 ? amount : 0
+        temp.copy(v)
+        if (elbow)
+          temp
+            .sub(elbow)
+            .applyAxisAngle(X, -0.85 * a)
+            .add(elbow)
+        temp.sub(shoulder).applyAxisAngle(X, 1.23 * a)
+        if (kind === 'swat') temp.applyAxisAngle(Y, 0.45 * a)
+        temp.add(shoulder)
+        pos.setXYZ(i, temp.x, temp.y, temp.z)
+      }
+      pos.needsUpdate = true
+    }
+  }
+}
 function place(model, clip, sec) {
   const { body, rig } = model,
     { key, plan, seat, origin, yaw } = clip
-  const { wind, hit, step } = timing(sec)
+  const { clock, ready, stagger } = counterTiming(sec, clip.counter)
+  const { wind, hit, step } = timing(clock)
   const kick = key === 'kick',
     head = key === 'head',
     slap = key === 'slap'
-  const lean = plan.lean * hit + 0.1 * wind
+  const lean = plan.lean * hit + 0.1 * wind + 0.34 * stagger
   const tilt = rotation(X, lean)
   const turn = rotation(Y, yaw)
   const pivot = hip.clone().multiplyScalar(model.height / 1.8)
@@ -177,11 +233,24 @@ function place(model, clip, sec) {
     .copy(origin)
     .lerp(end, step)
     .addScaledVector(forward, -0.12 * step * (1 - hit) - 0.07 * wind)
+  if (ready) {
+    const stance = seat
+      .clone()
+      .addScaledVector(
+        forward,
+        -0.56 - (clip.counter === 'push' ? 0.56 : 0.32) * stagger,
+      )
+    stance.y = 0.03
+    body.position.lerp(stance, ready)
+  }
   body.position.add(
     pivot.clone().sub(pivot.applyQuaternion(tilt)).applyQuaternion(turn),
   )
   body.quaternion.copy(turn).multiply(tilt)
-  const stride = 0.36 * Math.sin(sec * 15) * step * (1 - step) * 4
+  if (clip.counter === 'swat') body.rotateZ(0.18 * stagger)
+  const stride =
+    0.22 * stagger * Math.sin((sec - 2.19) * 18) +
+    0.36 * Math.sin(sec * 15) * step * (1 - step) * 4
   for (const leg of body.children.filter((o) => o.name.includes('chân'))) {
     const left = leg.name.endsWith('L')
     leg.rotation.x =
@@ -205,6 +274,10 @@ export function director(guests) {
   function begin() {
     focus = null
     for (const clip of clips.values()) {
+      if (clip.raised) {
+        clip.arms(clip.counter, 0)
+        clip.raised = false
+      }
       const o = clip.guest,
         r = rests.get(o)
       o.position.copy(r.pos)
@@ -244,6 +317,8 @@ export function director(guests) {
         origin,
         yaw,
         key: action.key,
+        counter: action.counter,
+        arms: action.counter ? guestArms(guest) : null,
         plan: reach(model, action.key),
         last: now,
         sec: 0,
@@ -252,7 +327,7 @@ export function director(guests) {
     }
     clip.sec += Math.min(0.095, now - clip.last)
     clip.last = now
-    if (clip.sec >= duration) return
+    if (counterTiming(clip.sec, clip.counter).clock >= duration) return
     place(model, clip, clip.sec)
     if (me) focus = clip
     return clip
@@ -260,7 +335,13 @@ export function director(guests) {
   function response(clip) {
     const { guest: o, sec, key, yaw } = clip,
       r = rests.get(o)
-    const { recoil, step } = timing(sec)
+    const { clock, ready, thrust } = counterTiming(sec, clip.counter)
+    if (thrust) {
+      clip.arms(clip.counter, thrust)
+      clip.raised = true
+    }
+    const { step } = timing(clock)
+    const recoil = timing(sec).recoil * (1 - ready)
     const side =
       key === 'slap'
         ? 1
@@ -276,7 +357,14 @@ export function director(guests) {
     o.quaternion
       .copy(r.q)
       .slerp(q, step)
-      .multiply(rotation(X, (key === 'kick' ? 0.37 : 0.48) * recoil - fold))
+      .multiply(
+        rotation(
+          X,
+          (key === 'kick' ? 0.37 : 0.48) * recoil -
+            fold * (1 - ready) -
+            0.13 * thrust,
+        ),
+      )
       .multiply(rotation(new V(0, 0, 1), side * 0.42 * recoil))
     const pivot = new V(0, 0.49, 0)
     o.position.copy(r.pos).add(pivot).sub(pivot.applyQuaternion(o.quaternion))
@@ -285,7 +373,9 @@ export function director(guests) {
   function cameraShot(camera) {
     if (!focus) return
     const { seat, yaw, sec } = focus
-    const { step, recoil } = timing(sec)
+    const { clock, stagger } = counterTiming(sec, focus.counter)
+    const { step } = timing(clock),
+      recoil = timing(sec).recoil + stagger
     const center = seat
       .clone()
       .add(

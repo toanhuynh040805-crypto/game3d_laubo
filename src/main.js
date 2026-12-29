@@ -975,10 +975,13 @@ function talk(t) {
       bio +
         '<p>“' +
         issue.text +
-        '”</p><p>Kiểm tra · ' +
+        '”</p><p>Quan sát · ' +
         issue.proof +
-        '</p><p>Đúng cách +25 · Sai −10 · Chế giễu −25 · Đánh khách −50</p>',
+        '</p><p>Đúng cách +25 · Sai −10 · Chế giễu −25 · Đánh khách −50. Nếu quán có lỗi, khách có thể phản đòn.</p>',
       [
+        ...(issue.reply
+          ? [[issue.reply, () => perform('case', t.id, 'respond'), true]]
+          : []),
         ...['check', 'sorry', 'bow', 'kneel', 'taunt', 'laugh', ...strikes].map(
           (k) => [
             { check: 'Đối chiếu, bác phản ánh', sorry: 'Xin lỗi và khắc phục' }[

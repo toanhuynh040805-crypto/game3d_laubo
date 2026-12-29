@@ -70,3 +70,9 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 - Node 22 và npm ci. npm run mobile tạo gói web trong www. npm run android tạo và đồng bộ dự án Android, mở thư mục android bằng Android Studio, dùng JDK 21, Android SDK 35. Trên Windows chạy cd android rồi .\gradlew.bat assembleDebug. APK ở app/build/outputs/apk/debug/app-debug.apk.
 - Trên Mac có Xcode và CocoaPods, npm run ios rồi npx cap open ios. Chọn Apple Development Team và thiết bị trước khi Run. Bản simulator không thể cài trực tiếp lên iPhone. Không thêm khóa ký ứng dụng vào Git.
 - Chơi đơn trong bản cài dùng nội dung đóng gói sẵn. Chơi chung trong bản cài cần URL HTTPS máy chủ game ở hộp Chơi chung.
+
+### Phản ánh và phản ứng của khách
+
+- Bấm bàn có dấu ! rồi đến gần, chọn **Phản ánh**. Đọc lời khách và phần quan sát. Có 8 câu trêu, 8 yêu cầu lạ, 4 nhầm lẫn, 6 lời phàn nàn theo bước phục vụ và trường hợp ghi sai đơn.
+- Chọn câu đáp theo tình huống khi khách đùa hoặc đưa yêu cầu lạ. Đối chiếu khi khách nhầm và xin lỗi nếu quán sai. Trong mỗi ca, từng nhóm câu ngẫu nhiên được rút hết trước khi lặp.
+- Nếu khách phản ánh đúng mà nhân viên đánh khách, khách có thể đẩy lại hoặc gạt tay tùy tính cách. Máy chủ chọn kết quả cho cả phòng. Hành vi đánh khách trừ 50 điểm một lần, kể cả khi khách không phản đòn. Lùi lại là chuyển động trong cảnh cận, không thay đổi vị trí điều khiển sau cảnh.

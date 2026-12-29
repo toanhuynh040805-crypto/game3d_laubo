@@ -175,7 +175,7 @@ export class Shift {
     }
     weather(this)
     for (const t of this.s.tables) {
-      updateMood(t, this.time)
+      updateMood(t, this.time, (this.s.caseDeck ??= {}))
       if (t.status === 'arriving' && this.time >= t.arrival.end) {
         t.status = 'waiting'
         t.since = t.arrival.end
