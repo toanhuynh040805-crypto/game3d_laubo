@@ -187,7 +187,7 @@ export function setupRoom(view, popup, choose, input) {
         ['Đóng'],
       ],
     )
-    if (native) $('remote').value = localStorage.getItem('nhago-server') || ''
+    if (native) $('remote').value = localStorage.getItem('nhago-server') || 'https://nha-go-ca-toi.onrender.com'
   }
   return (now) => {
     if (!room) return false

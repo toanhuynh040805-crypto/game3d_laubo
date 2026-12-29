@@ -1,5 +1,9 @@
 # Nhà Gỗ • Ca tối
 
+[Chơi trực tuyến](https://nha-go-ca-toi.onrender.com) · [Bản Android và iOS Simulator trên Actions](https://github.com/toanhuynh040805-crypto/game3d_laubo/actions/workflows/mobile.yml)
+
+Chơi chung trên Internet bằng cách mở cùng link ở tất cả thiết bị, một người tạo phòng và gửi mã cho những người còn lại. Hướng dẫn cùng Wi-Fi bên dưới áp dụng khi chạy trên máy cá nhân.
+
 Game 3D một người chơi mô phỏng ca tối từ 17:00 đến tối đa 23:30. Chọn ca Làm quen (5 trong 9 nhóm), Ca tối (10 trong 15) hoặc Cao điểm (16 trong 22). Có 28 bàn và 11 nhân vật. Phần thời gian mô phỏng tác động tới lượt khách, bếp, nước và độ hài lòng.
 
 ## Chạy bằng VS Code

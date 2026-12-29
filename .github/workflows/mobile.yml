@@ -29,7 +29,6 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   ios:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -40,8 +39,21 @@ jobs:
       - run: npm ci
       - run: npm run ios
       - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package simulator and launch on an available iPhone
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/App.app
+          ditto -c -k --keepParent "$APP" NhaGo-Simulator.zip
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(d["udid"] for k,rows in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in rows if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$APP"
+          xcrun simctl launch "$device" vn.nhago.catoi
+          sleep 20
+          xcrun simctl io "$device" screenshot preview.png
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: NhaGo-iOS-Simulator
-          path: build/Build/Products/Debug-iphonesimulator/App.app
+          path: |
+            NhaGo-Simulator.zip
+            preview.png
           if-no-files-found: error
