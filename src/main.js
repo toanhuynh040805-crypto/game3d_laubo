@@ -1,3 +1,6 @@
+import { operate, covers } from './actions.js'
+import { layoutOf, tableName, moves, strikes } from './social.js'
+let online = false
 import { openDay, readBook, settle, bookKey } from './career.js'
 import { setupRoom } from './coop.js'
 import { buy, profit, conversation, answer } from './business.js'
@@ -48,6 +51,7 @@ function read() {
   }
 }
 function save() {
+  if (online) return
   try {
     if (g.s.ended) localStorage.removeItem(storage)
     else if (playing)
@@ -102,7 +106,11 @@ function popup(title, body, buttons) {
   resetControls()
 }
 panel.oncancel = (e) => {
-  if (playing && (g.s.ended || g.time >= incidents[g.s.incident]?.at))
+  if (
+    playing &&
+    (g.s.ended ||
+      ((!online || net.host) && g.time >= incidents[g.s.incident]?.at))
+  )
     e.preventDefault()
 }
 const tasks = {
@@ -123,7 +131,11 @@ function start(saved) {
     yaw = saved.yaw
     index = ROSTER.findIndex((n) => n.id === g.player.id)
   } else {
-    g.reset(ROSTER[index].id, mode)
+    let layout
+    try {
+      layout = JSON.parse(localStorage.getItem('nhago-floor'))
+    } catch {}
+    g.reset(ROSTER[index].id, mode, Date.now(), layout)
     openDay(g.s, book)
     pos = [...g.player.home]
     yaw = g.player.id === 7 ? Math.PI : 0
@@ -159,12 +171,16 @@ $('play').onclick = () =>
     : start()
 $('resume').onclick = () => start(read())
 $('speed').onclick = () => {
+  if (online) return net.share()
   speed = speed === 1 ? 2 : speed === 2 ? 4 : 1
   $('speed').textContent = '×' + speed
 }
 function report() {
   const s = g.s.stats
   return (
+    '<p>Điểm ứng xử · ' +
+    (g.s.personal?.[g.player.id] || 0) +
+    '</p>' +
     '<p>' +
     s.completed +
     ' / ' +
@@ -192,25 +208,29 @@ function report() {
 function pause() {
   if (!playing || panel.open) return
   save()
-  popup('Tạm dừng', report() + '<p>' + tasks[g.player.role] + '</p>', [
-    ['Tiếp tục', null, true],
+  popup(
+    online ? 'Ca chung vẫn chạy' : 'Tạm dừng',
+    report() + '<p>' + tasks[g.player.role] + '</p>',
     [
-      'Đồ họa · ' + (low ? 'Tiết kiệm' : 'Chi tiết'),
-      () => {
-        low = view.quality()
-        pause()
-      },
+      ['Tiếp tục', null, true],
+      [
+        'Đồ họa · ' + (low ? 'Tiết kiệm' : 'Chi tiết'),
+        () => {
+          low = view.quality()
+          pause()
+        },
+      ],
+      ['Nhật ký ca', journal],
+      [
+        'Âm thanh · ' + (sound ? 'Bật' : 'Tắt'),
+        () => {
+          sound = toggle()
+          pause()
+        },
+      ],
+      online ? ['Rời phòng', net.leave] : ['Lưu và về menu', menu],
     ],
-    ['Nhật ký ca', journal],
-    [
-      'Âm thanh · ' + (sound ? 'Bật' : 'Tắt'),
-      () => {
-        sound = toggle()
-        pause()
-      },
-    ],
-    ['Lưu và về menu', menu],
-  ])
+  )
 }
 $('pause').onclick = pause
 document.addEventListener('visibilitychange', () => {
@@ -288,10 +308,8 @@ function jobs() {
     return a.filter(
       (j) => j.table === g.s.carry.table && j.type === g.s.carry.kind,
     )
-  return a.filter(
-    (j) =>
-      g.player.id === 7 ||
-      (owned[g.player.role].includes(j.type) && !jTaken(j)),
+  return a.filter((j) =>
+    covers(g.player.id, j.type, g.table(j.table), g.s.online),
   )
 }
 function jTaken(j) {
@@ -315,9 +333,21 @@ const label = (j) =>
       : j.target.id === 'cashier'
         ? 'Xác nhận thu'
         : JOB_LABEL[j.type]
+function perform(cmd, ...args) {
+  if (online) return net.play(cmd, args)
+  const result = operate(g, cmd, ...args)
+  if (cmd === 'layout' && result.ok)
+    try {
+      localStorage.setItem('nhago-floor', JSON.stringify(layoutOf(g)))
+    } catch {}
+  feedback(result)
+}
+function display(text) {
+  return text.replace(/\bT\d{2}\b/g, (id) => tableName(g.table(id)) || id)
+}
 function feedback(r) {
   cue(r.ok)
-  notice = r.message
+  notice = display(r.message)
   until = performance.now() + 1900
   route = []
   selected = ''
@@ -340,7 +370,7 @@ $('list').onclick = () => {
   let q = jobs()
   let rows = q.map((j) => [
     (g.table(j.table).vip ? 'VIP ' : '') +
-      j.table +
+      tableName(g.table(j.table)) +
       ' · ' +
       label(j) +
       ' · ' +
@@ -365,7 +395,7 @@ $('list').onclick = () => {
 }
 function act() {
   const j = current()
-  if (!j) return
+  if (!j && !route.length) return
   if (route.length) {
     route = []
     return
@@ -375,9 +405,9 @@ function act() {
     r = t.request,
     k = j.type
   if (g.player.id === 7 && !g.s.carry && !near(j)) {
-    popup(label(j) + ' · ' + id, '<p>' + j.detail + '</p>', [
+    popup(label(j) + ' · ' + tableName(t), '<p>' + j.detail + '</p>', [
       ['Tự đi tới', () => go(j), true],
-      ['Phân công', () => feedback(g.assign(id, k))],
+      ['Phân công', () => perform('assign', id, k)],
       ['Đóng'],
     ])
     return
@@ -386,14 +416,14 @@ function act() {
     go(j)
     return
   }
-  if (g.s.carry) return feedback(g.deliver(id))
+  if (g.s.carry) return perform('deliver', id)
   const options = (items) =>
     items
       .map((m) => '<option value="' + m.id + '">' + m.name + '</option>')
       .join('')
   if (k === 'order') {
     popup(
-      'Order · ' + id,
+      'Order · ' + tableName(t),
       '<p>' +
         (t.patience < 50
           ? '“Mình chờ lâu rồi, cho mình xin'
@@ -415,14 +445,13 @@ function act() {
         [
           'Gửi đơn',
           () =>
-            feedback(
-              g.order(
-                id,
-                $('food').value,
-                r.foodQty,
-                $('drink').value,
-                r.drinkQty,
-              ),
+            perform(
+              'order',
+              id,
+              $('food').value,
+              r.foodQty,
+              $('drink').value,
+              r.drinkQty,
             ),
           true,
         ],
@@ -430,50 +459,42 @@ function act() {
       ],
     )
   } else if (k === 'bill') {
-    let pay = (m) => feedback(g.requestPayment(id, m))
-    popup(t.order.id + ' · ' + id, '<p>' + money(t.order.total) + '</p>', [
-      ...(t.payment
-        ? [
-            [
-              t.payment.method === 'cash'
-                ? 'Đã nhận tiền mặt'
-                : 'Đã nhận chuyển khoản',
-              () => feedback(g.confirmPayment(id)),
-              true,
-            ],
-          ]
-        : [
-            ['Tiền mặt', () => pay('cash'), true],
-            ['Chuyển khoản', () => pay('transfer')],
-          ]),
-      ['Đóng'],
-    ])
-  } else if (k === 'clean') feedback(g.clean(id))
+    let pay = (m) => perform('requestPayment', id, m)
+    popup(
+      t.order.id + ' · ' + tableName(t),
+      '<p>' + money(t.order.total) + '</p>',
+      [
+        ...(t.payment
+          ? [
+              [
+                t.payment.method === 'cash'
+                  ? 'Đã nhận tiền mặt'
+                  : 'Đã nhận chuyển khoản',
+                () => perform('confirmPayment', id),
+                true,
+              ],
+            ]
+          : [
+              ['Tiền mặt', () => pay('cash'), true],
+              ['Chuyển khoản', () => pay('transfer')],
+            ]),
+        ['Đóng'],
+      ],
+    )
+  } else if (k === 'clean') perform('clean', id)
   else if (g.player.id === 16) {
     popup(
-      'Soạn nước · ' + id,
+      'Soạn nước · ' + tableName(t),
       '<p>' + j.detail + '</p>',
-      MENU.drinks.map((d) => [
-        d.name,
-        () => {
-          if (d.id !== r.drink) {
-            g.s.stats.satisfaction = Math.max(0, g.s.stats.satisfaction - 3)
-            feedback({ message: 'Sai nước, thử lại' })
-          } else {
-            t.order.drink.packed = true
-            g.s.stats.score += 8
-            feedback({ ok: true, message: 'Đã soạn xong cho ' + id })
-          }
-        },
-      ]),
+      MENU.drinks.map((d) => [d.name, () => perform('pack', id, d.id)]),
     )
-  } else feedback(g.pickup(id, k))
+  } else perform('pickup', id, k)
 }
 $('action').onclick = act
 function tick(dt, now) {
   const rain = g.s.biz.rain,
     moved = g.s.biz.relocated.length
-  g.advance(dt * speed)
+  if (!online) g.advance(dt * speed)
   if (rain !== g.s.biz.rain || moved !== g.s.biz.relocated.length) {
     route = []
     selected = ''
@@ -490,7 +511,7 @@ function tick(dt, now) {
     'Quán' + (g.s.biz.food < 3 || g.s.biz.drink < 8 ? ' !' : '')
 
   g.drain()
-  if (g.time >= aiTime) {
+  if (!online && g.time >= aiTime) {
     assist()
     aiTime = g.time + 1
   }
@@ -499,6 +520,8 @@ function tick(dt, now) {
     saveTime = now + 3000
   }
   if (g.s.ended) {
+    if (online)
+      return popup('Kết ca chung', report(), [['Rời phòng', net.leave, true]])
     book = settle(g.s, book)
     try {
       localStorage.setItem(bookKey, JSON.stringify(book))
@@ -525,13 +548,14 @@ function tick(dt, now) {
     return
   }
   const incident = incidents[g.s.incident]
-  if (incident && g.time >= incident.at) {
+  if ((!online || net.host) && incident && g.time >= incident.at) {
     popup(
       incident.title,
       '<p>' + incident.text + '</p>',
       incident.choices.map((c, i) => [
         c,
         () => {
+          if (online) return net.play('incident', [g.s.incident, i])
           decide(g, i)
           save()
         },
@@ -541,7 +565,8 @@ function tick(dt, now) {
     return
   }
   let j = current()
-  if (route.length && j?.key !== selected) route = []
+  if (route.length && !selected.startsWith('case:') && j?.key !== selected)
+    route = []
   yaw += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * dt * 2
   let x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
     y = joy[1] + (keys.KeyW || 0) - (keys.KeyS || 0)
@@ -578,63 +603,73 @@ function tick(dt, now) {
     g.s.stats.score
   $('help').textContent = 'Hỗ trợ · ' + g.s.help
   $('help').disabled = !g.s.help
-  $('action').disabled = !j
-  $('action').textContent = !j
-    ? 'Chờ việc'
-    : route.length
-      ? 'Dừng đi'
+  $('action').disabled = !j && !route.length
+  $('action').textContent = route.length
+    ? 'Dừng đi'
+    : !j
+      ? 'Chờ việc'
       : near(j)
         ? label(j)
-        : 'Đi tới ' + (j.target.short || j.table)
+        : 'Đi tới ' + (j.target.short || tableName(g.table(j.table)))
   $('list').textContent = 'Công việc · ' + jobs().length
   $('tip').textContent =
     now < until
       ? notice
       : j
         ? (g.table(j.table).vip ? 'VIP ' : '') +
-          j.table +
+          tableName(g.table(j.table)) +
           ' · ' +
           label(j) +
           '　' +
           j.patience +
           '%'
         : g.s.events[0]?.message || 'Đợi khách'
-  $('talk').hidden = !nearGuest()
+  const guest = nearGuest(),
+    issues = g.s.tables.filter(pending).length
+  $('map').textContent = issues ? 'Sơ đồ · ! ' + issues : 'Sơ đồ'
+  $('talk').hidden = !guest
+  $('talk').textContent = pending(guest || {}) ? 'Phản ánh' : 'Trò chuyện'
   view.draw(g, pos, yaw, pitch, heading, moving, j?.target, now / 1000)
 }
 let sound = true
-const teamFrame = setupRoom(
-  view,
+const net = setupRoom(
   popup,
-  () => ({
-    actor: ROSTER[index].id,
-    mode,
-  }),
-  (dt, reset) => {
-    if (reset) {
-      yaw = Math.PI
-      pitch = 0.38
+  () => ({ actor: ROSTER[index].id, mode, position: pos, heading }),
+  (data, error) => {
+    if (error) {
+      notice = error
+      until = performance.now() + 2600
+      return
+    }
+    g.s = data.state
+    if (!online) {
+      panel.close()
       resetControls()
+      audioStart()
+      online = true
+      playing = true
+      mode = g.s.mode
+      updateMode()
+      route = []
+      selected = ''
+      speed = 1
+      until = 0
+      pos = [...g.s.staffHome[data.actor]]
+      heading = yaw = data.actor === 7 ? Math.PI : 0
+      pitch = 0.25
+      $('hud').hidden = false
+      $('speed').textContent = data.code
+      notice = g.player.name + ' · ' + tasks[g.player.role]
+      until = performance.now() + 3600
     }
-    yaw += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * dt * 2
-    const x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
-      y = joy[1] + (keys.KeyW || 0) - (keys.KeyS || 0)
-    return {
-      yaw,
-      pitch,
-      move:
-        Math.hypot(x, y) > 0.1
-          ? [Math.sin(yaw + Math.atan2(x, y)), Math.cos(yaw + Math.atan2(x, y))]
-          : [0, 0],
-    }
+    if (data.result) feedback(data.result)
+  },
+  () => {
+    online = false
+    menu()
   },
 )
 function frame(now) {
-  if (teamFrame(now)) {
-    ambience(false, false)
-    requestAnimationFrame(frame)
-    return
-  }
   ambience(g.s.biz.rain, playing && !panel.open)
 
   const dt = Math.max(0.001, Math.min(0.15, (now - last) / 1000))
@@ -689,6 +724,7 @@ $('help').onclick = () =>
     ],
   )
 function use(k) {
+  if (online) return net.play('support', [k])
   const ok = support(g, k)
   notice = ok ? 'Đã hỗ trợ toàn quán' : 'Chưa có việc phù hợp'
   until = performance.now() + 1800
@@ -699,12 +735,14 @@ function journal() {
     'Nhật ký ca',
     g.s.events
       .slice(0, 16)
-      .map((e) => '<p>' + clock(e.minute) + ' · ' + e.message + '</p>')
+      .map((e) => '<p>' + clock(e.minute) + ' · ' + display(e.message) + '</p>')
       .join(''),
     [['Quay lại', pause]],
   )
 }
-$('map').onclick = () => {
+$('map').onclick = () => floor(false)
+const pending = (t) => t.party && t.person?.issue && !t.person.closed
+function floor(edit) {
   const q = jobs()
   let html =
     '<p>Chạm bàn màu vàng để đi làm việc. Màu xanh là bàn có khách, màu nâu là bàn chưa có việc cho bạn.</p><div class="floor">'
@@ -714,9 +752,9 @@ $('map').onclick = () => {
       '<button data-id="' +
       t.id +
       '" class="' +
-      (j ? 'gold' : t.party ? 'occupied' : '') +
+      (pending(t) ? 'issue' : j ? 'gold' : t.party ? 'occupied' : '') +
       '" ' +
-      (j ? '' : 'disabled') +
+      (edit || j || pending(t) ? '' : 'disabled') +
       ' style="grid-column:' +
       (t.rot ? 1 : 5 - ((Number(t.id.slice(1)) - 1) % 4)) +
       ';grid-row:' +
@@ -724,13 +762,71 @@ $('map').onclick = () => {
         ? 29 - Number(t.id.slice(1))
         : 6 - Math.floor((Number(t.id.slice(1)) - 1) / 4)) +
       '">' +
-      t.id +
+      (t.off ? '× ' : pending(t) ? '! ' : '') +
+      tableName(t) +
       '</button>'
   }
-  popup('Sơ đồ bàn', html + '</div><p>Hiên bên　 ·　 Cửa chính</p>', [['Đóng']])
+  popup(
+    (edit ? 'Chỉnh bàn' : 'Sơ đồ') +
+      ' · ' +
+      g.s.tables.filter((t) => !t.off).length +
+      '/28',
+    (edit
+      ? '<p>Chọn vị trí để đổi số hoặc đóng/mở bàn trống.</p><div class="floor">' +
+        html.split('class="floor">')[1]
+      : html) + '</div><p>Hiên bên　 ·　 Cửa chính　 ·　 ! Phản ánh</p>',
+    [
+      ...(g.player.id === 7
+        ? [[edit ? 'Xem sơ đồ' : 'Chỉnh sơ đồ', () => floor(!edit), true]]
+        : []),
+      ['Đóng'],
+    ],
+  )
   for (const b of panel.querySelectorAll('[data-id]'))
     b.onclick = () => {
-      const j = q.find((j) => j.table === b.dataset.id)
+      const t = g.table(b.dataset.id)
+      if (edit) {
+        const draft = layoutOf(g),
+          slot = draft[g.s.tables.indexOf(t)]
+        popup(
+          'Vị trí ' + t.id,
+          '<p>' +
+            t.area +
+            ' · ' +
+            t.seats +
+            ' chỗ</p><label>Số bàn <input type="number" id="code" min="1" max="999" value="' +
+            slot.number +
+            '"></label><p><label><input type="checkbox" id="off" ' +
+            (slot.off ? 'checked ' : '') +
+            (t.status !== 'empty' ? 'disabled' : '') +
+            '> Đóng bàn</label></p><p>Chọn số đã dùng để hoán đổi hai bàn.</p>',
+          [
+            [
+              'Lưu',
+              () => {
+                const n = Number($('code').value),
+                  other = draft.find((e) => e.number === n)
+                if (other) other.number = slot.number
+                slot.number = n
+                slot.off = $('off').checked
+                perform('layout', draft)
+              },
+              true,
+            ],
+            ['Quay lại', () => floor(true)],
+          ],
+        )
+        return
+      }
+      if (pending(t)) {
+        panel.close()
+        if (Math.hypot(pos[0] - t.x, pos[1] - t.y) < 2.2) return talk(t)
+        route = findPath(pos, approach(t, pos)).slice(1)
+        selected = 'case:' + t.id
+        return
+      }
+      const j = jobs().find((j) => j.table === t.id)
+      if (!j) return floor(false)
       panel.close()
       route = []
       selected = j.key
@@ -756,6 +852,7 @@ function ledger() {
 function manage() {
   const b = g.s.biz
   const transact = (item, id) => {
+    if (online) return net.play('buy', [item, id])
     buy(g.s, item, id)
     save()
     manage()
@@ -804,6 +901,7 @@ function crewMenu() {
       return [
         m.name + ' · Bậc ' + level + ' → ' + (level + 1),
         () => {
+          if (online) return net.play('buy', ['train', id])
           buy(g.s, 'train', id)
           save()
           crewMenu()
@@ -818,16 +916,70 @@ function crewMenu() {
   )
 }
 $('biz').onclick = manage
-function nearGuest() {
-  return g.s.tables.find(
-    (t) => Math.hypot(pos[0] - t.x, pos[1] - t.y) < 2.2 && conversation(t),
+$('emote').onclick = () =>
+  popup(
+    'Hành động',
+    '<p>' +
+      g.player.name +
+      ' · Điểm ứng xử ' +
+      (g.s.personal?.[g.player.id] || 0) +
+      '</p>',
+    [
+      ...Object.entries(moves)
+        .filter(([k]) => !strikes.includes(k))
+        .map(([k, v]) => [v, () => perform('pose', k)]),
+      ['Đóng'],
+    ],
   )
+function nearGuest() {
+  const near = g.s.tables.filter(
+    (t) => Math.hypot(pos[0] - t.x, pos[1] - t.y) < 2.2,
+  )
+  return near.find(pending) || near.find((t) => conversation(t))
 }
-$('talk').onclick = () => {
-  const t = nearGuest()
+$('talk').onclick = () => talk(nearGuest())
+function talk(t) {
   if (!t) return
+  const bio = t.person
+    ? '<p>' +
+      [t.person, ...(t.others || [])]
+        .map(
+          (p, i) =>
+            (i ? 'Khách ' + (i + 1) : 'Đại diện') +
+            ' · ' +
+            p.trait +
+            ' · ' +
+            p.mood,
+        )
+        .join('<br>') +
+      '</p>'
+    : ''
+  if (pending(t)) {
+    const issue = t.person.issue
+    return popup(
+      'Phản ánh · ' + tableName(t),
+      bio +
+        '<p>“' +
+        issue.text +
+        '”</p><p>Kiểm tra · ' +
+        issue.proof +
+        '</p><p>Đúng cách +25 · Sai −10 · Chế giễu −25 · Đánh khách −50</p>',
+      [
+        ...['check', 'sorry', 'bow', 'kneel', 'taunt', 'laugh', ...strikes].map(
+          (k) => [
+            { check: 'Đối chiếu, bác phản ánh', sorry: 'Xin lỗi và khắc phục' }[
+              k
+            ] || moves[k],
+            () => perform('case', t.id, k),
+          ],
+        ),
+        ['Để sau'],
+      ],
+    )
+  }
   const [q, yes, no] = conversation(t)
   const pick = (ok) => {
+    if (online) return net.play('answer', [t.id, ok])
     answer(g, t, ok)
     notice = g.s.events[0].message
     until = performance.now() + 2200
@@ -839,7 +991,10 @@ $('talk').onclick = () => {
     [no, () => pick(false)],
   ]
   if (Math.random() < 0.5) replies.reverse()
-  popup('Khách · ' + t.id, '<p>“' + q + '”</p>', [...replies, ['Để sau']])
+  popup('Khách · ' + tableName(t), bio + '<p>“' + q + '”</p>', [
+    ...replies,
+    ['Để sau'],
+  ])
 }
 
 $('career').onclick = () => {

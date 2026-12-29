@@ -1,3 +1,4 @@
+import { pose, react, signs } from './gestures.js'
 import { shower, guestFace, finishModel } from './life.js'
 import { decorate, street } from './lighting.js'
 import * as T from 'three'
@@ -11,6 +12,7 @@ export async function load(canvas) {
   const camera = new T.PerspectiveCamera(56, 1, 0.04, 65),
     scene = new T.Scene(),
     studio = new T.Scene()
+  const badge = signs(scene)
   scene.background = new T.Color(0x242239)
   for (const s of [scene, studio]) {
     s.add(new T.HemisphereLight(0xffedde, 0x94859b, 1.52))
@@ -232,10 +234,19 @@ export async function load(canvas) {
         m.body.rotation.set(0, -p.yaw, 0)
         m.body.visible =
           me || ![13, 14, 15].includes(m.id) || game.s.biz.hires.includes(m.id)
-        m.swing(t, walking)
+
         animate(m.body, t, m.id, walking)
+        const action = game.s.poses?.[m.id],
+          targetTable = game.table(action?.table)
+        if (targetTable && game.time - action.start < 2)
+          m.body.rotation.y = -Math.atan2(
+            targetTable.x - p.x,
+            targetTable.y - p.y,
+          )
+        pose(m, action, game.time, t, walking)
       }
       for (const table of game.s.tables) {
+        badge(table, pos)
         const plates = settings[table.id]
         if (plates) {
           plates.visible = table.order?.food.status === 'delivered'
@@ -243,15 +254,22 @@ export async function load(canvas) {
         }
         const group = guests[table.id] || []
         group.forEach((o, i) => {
+          const guest = i ? table.others?.[i - 1] : table.person
+          react(o, guest, game.time)
           o.visible = i < table.party
-          if (o.visible) expressions.get(o)(t, table)
+          if (o.visible) expressions.get(o)(t, table, guest)
           if (o.visible)
             o.scale.setScalar(table.status === 'arriving' ? 0.001 : 1)
         })
       }
       for (const fan of fans) fan.rotation.y = t * 3
       const [x, y] = pos
-      if (!moving && target && Math.hypot(x - target.x, y - target.y) < 1.7) {
+      if (
+        !(game.time - game.s.poses?.[game.player.id]?.start < 2) &&
+        !moving &&
+        target &&
+        Math.hypot(x - target.x, y - target.y) < 1.7
+      ) {
         crew[game.player.id].rotation.set(
           0,
           -Math.atan2(target.x - x, target.y - y),

@@ -46,10 +46,14 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 
 1. Một máy chạy npm run dev. Dùng Wi-Fi riêng đáng tin cậy và truy cập địa chỉ IP máy chủ như phần trên. Mọi người cần mở cùng máy chủ.
 2. Ở màn hình chọn người, chọn độ khó, nhấn **Chơi chung → Tạo phòng**. Bạn bè chọn nhân vật, bấm **Chơi chung**, nhập mã sáu số rồi **Vào phòng**. Nhân vật trùng được đổi tự động.
-3. Chủ phòng bấm **Mở ca**. Mỗi người chọn một phiếu việc trong thanh cuộn ngang. Máy tự điều khiển nhân vật đến nơi, xử lý rồi mở việc kế tiếp. Bất kỳ vai nào cũng có thể nhận phiếu. Các máy cùng chia sẻ bàn, thời gian, điểm và doanh thu. Nếu chọn cùng lúc, máy chủ chỉ giao việc cho một người.
-4. Rời phòng chuyển quyền cho người kế tiếp. Phòng tạm trong bộ nhớ, không khôi phục sau khi tắt máy chủ. Người mất kết nối quá 90 giây có thể cần nhập mã lại. Không đưa máy chủ LAN này lên Internet.
+3. Bấm **Mời bạn** để sao chép link kèm mã. Trên điện thoại khác, mở link rồi bấm **Vào phòng**. Khi dùng mạng khác nhau, hãy tạo phòng trên https://nha-go-ca-toi.onrender.com. Địa chỉ localhost chỉ dùng trên máy chạy game.
+4. Chủ phòng bấm **Mở ca**. Mỗi người dùng **Công việc** và nút vàng theo vai giống chơi đơn. NV16 soạn trước khi NV17 nhận khay nếu cả hai cùng chơi. Khi không có quản lý, máy hỗ trợ các việc thiếu người. Chủ phòng quyết định sự kiện. Phòng dùng thời gian chung, mở menu vẫn chạy ca.
+5. Nhấn mã trên màn chơi để mời thêm người. Thoát bằng **Ⅱ → Rời phòng**. Mất mạng dưới 3 phút có thể kết nối lại trong cùng thẻ. Khi phòng trống do mọi người rời hoặc máy chủ khởi động lại, cần tạo phòng mới.
 
-Ở bản 0.3, chơi chung là chế độ phối hợp nhận phiếu, không dùng joystick, không tạm dừng, không có bảng mua hàng hoặc sự kiện lựa chọn của chơi đơn. Máy chủ tự nhập khi thiếu hàng. Âm thanh môi trường dùng trong chơi đơn.
+### Sơ đồ và khách hàng
+
+- Quản lý vào **Sơ đồ → Chỉnh sơ đồ**, chọn vị trí, nhập 1–999 để đổi số hoặc hoán đổi với bàn khác. Đóng bàn trống để thay đổi số bàn phục vụ, giữ ít nhất một bàn sảnh. 28 vị trí đồ gỗ cố định. Sơ đồ chơi đơn lưu trên máy, sơ đồ phòng chỉ áp dụng trong ca chung.
+- Dùng **Hành động** khi đang chơi. Mỗi khách có tính cách và tâm trạng riêng. Chạm bàn có dấu ! để đi đến, bấm **Phản ánh**, đối chiếu chứng cứ rồi phản hồi người đại diện. Đúng cách +25, sai −10, khiêu khích hoặc cười chê −25, đánh khách −50. Điểm ứng xử cá nhân có thể âm. Mỗi phản ánh chỉ tính một lần.
 
 ### Chơi đơn
 
@@ -61,7 +65,7 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 ## 0.4 · Sự nghiệp và bản di động
 
 - Nhấn nút **Ngày** trên màn chọn người để xem quỹ và lịch sử 30 ngày. Vốn ban đầu 3 triệu đồng. Tồn kho và đào tạo được giữ sau mỗi lần kết ca, còn lương và tuyển tăng cường tính lại mỗi ngày. Dữ liệu nằm trong bộ nhớ trình duyệt hoặc ứng dụng, không đồng bộ giữa máy. Chơi chung có ca riêng.
-- Khi chủ phòng mở ca, kéo cần hoặc dùng WASD, vuốt để xoay. Máy chủ kiểm tra vận tốc và đồ vật cản đường. Chọn một phiếu sẽ chuyển sang tự đi làm việc đến khi hoàn tất.
+- Khi chủ phòng mở ca, kéo cần hoặc dùng WASD, vuốt để xoay. Máy chủ kiểm tra vận tốc và đồ vật cản đường. Chọn việc để tự đi tới, chạm nút vàng tại nơi làm việc để thực hiện.
 - Web dùng cùng máy chủ Node. Với Internet dùng HTTPS, một tiến trình duy nhất, lệnh build npm ci và khởi động npm start. Phòng tạm thời mất khi máy chủ khởi động lại. Không dùng mã phòng để chia sẻ thông tin cá nhân.
 - Node 22 và npm ci. npm run mobile tạo gói web trong www. npm run android tạo và đồng bộ dự án Android, mở thư mục android bằng Android Studio, dùng JDK 21, Android SDK 35. Trên Windows chạy cd android rồi .\gradlew.bat assembleDebug. APK ở app/build/outputs/apk/debug/app-debug.apk.
 - Trên Mac có Xcode và CocoaPods, npm run ios rồi npx cap open ios. Chọn Apple Development Team và thiết bị trước khi Run. Bản simulator không thể cài trực tiếp lên iPhone. Không thêm khóa ký ứng dụng vào Git.

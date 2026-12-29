@@ -517,3 +517,84 @@ h1 {
     font-size: 32px;
   }
 }
+#emote {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--bottom) + 184px);
+}
+.floor .issue {
+  background: #a63427;
+  color: #fff;
+}
+#teamJobs,
+#teamStatus {
+  left: var(--edge);
+  width: calc(100% - 2 * var(--edge));
+}
+dialog {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (orientation: landscape) {
+  #hud {
+    --bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #hud button {
+    min-height: 40px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  #tip {
+    max-width: 47%;
+    padding: 6px 10px;
+    top: calc(57px + env(safe-area-inset-top));
+  }
+  #map,
+  #help {
+    top: calc(60px + env(safe-area-inset-top));
+  }
+  #emote,
+  #talk {
+    left: calc(var(--edge) + 128px);
+    bottom: var(--bottom);
+  }
+  #talk {
+    bottom: calc(var(--bottom) + 48px);
+  }
+  #biz {
+    right: var(--edge);
+    bottom: calc(var(--bottom) + 96px);
+  }
+  #actions {
+    max-width: 40%;
+  }
+  #choice {
+    max-height: 96dvh;
+    overflow-y: auto;
+    touch-action: pan-y;
+    pointer-events: auto;
+  }
+  dialog {
+    width: min(550px, 91vw);
+    padding: 14px;
+    max-height: 94dvh;
+  }
+  dialog h2,
+  dialog p {
+    margin: 6px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 410px) {
+  #stats,
+  #tip {
+    font-size: 12px;
+  }
+  #choice {
+    bottom: 50%;
+    transform: translateY(50%);
+  }
+  dialog button {
+    padding: 7px;
+    min-height: 38px;
+  }
+}

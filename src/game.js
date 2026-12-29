@@ -1,3 +1,4 @@
+import { editTables, personality, updateMood } from './social.js'
 import { business, consume, weather } from './business.js'
 import { modes, plan } from './challenge.js'
 import { TABLES, STATION, MENU, MENU_BY_ID, STATUS, clock } from './layout.js'
@@ -87,8 +88,9 @@ export class Shift {
       ended: false,
     }
   }
-  reset(playerId = 8, mode = null, seed = Date.now()) {
+  reset(playerId = 8, mode = null, seed = Date.now(), layout = null) {
     this.s = this.fresh(playerId)
+    if (layout) editTables(this, layout)
     if (mode) {
       this.s.mode = mode
       this.s.plan = plan(mode, seed)
@@ -121,10 +123,11 @@ export class Shift {
   }
   spawn(id, a = {}) {
     let t = this.table(id)
-    if (!t || t.status !== 'empty')
+    if (!t || t.off || t.status !== 'empty')
       t = this.s.tables.find(
-        (x) => x.status === 'empty' && x.area === 'Sảnh chính',
+        (x) => !x.off && x.status === 'empty' && x.area === 'Sảnh chính',
       )
+    t ??= this.s.tables.find((x) => !x.off && x.status === 'empty')
     if (!t) {
       this.log('Không còn bàn trống.', 'warn')
       return
@@ -136,6 +139,8 @@ export class Shift {
     Object.assign(t, {
       status: 'arriving',
       spoken: false,
+      person: personality(),
+      others: Array.from({ length: party - 1 }, () => personality()),
       vip: !!a.vip,
       entered: this.time,
       party,
@@ -170,6 +175,7 @@ export class Shift {
     }
     weather(this)
     for (const t of this.s.tables) {
+      updateMood(t, this.time)
       if (t.status === 'arriving' && this.time >= t.arrival.end) {
         t.status = 'waiting'
         t.since = t.arrival.end
@@ -268,6 +274,12 @@ export class Shift {
       drinkQty !== r.drinkQty
     ) {
       this.s.stats.satisfaction = Math.max(0, this.s.stats.satisfaction - 3)
+      if (t.person && !t.person.closed)
+        t.person.issue = {
+          valid: true,
+          text: 'Bạn ghi sai món rồi!',
+          proof: 'Phiếu order lệch yêu cầu ban đầu.',
+        }
       this.log(id + ' · Order chưa đúng yêu cầu khách.', 'warn')
       return {
         ok: false,
@@ -402,6 +414,8 @@ export class Shift {
       return { ok: false, message: 'Bàn chưa cần dọn hoặc đang có người dọn.' }
     Object.assign(t, {
       status: 'empty',
+      person: null,
+      others: [],
       party: 0,
       request: null,
       order: null,
@@ -491,7 +505,8 @@ export class Shift {
       (n) =>
         (actor !== null
           ? n.id === actor
-          : n.id !== this.s.playerId &&
+          : !this.s.online?.includes(n.id) &&
+            n.id !== this.s.playerId &&
             roles.includes(n.role) &&
             (![13, 14, 15].includes(n.id) ||
               this.s.biz.hires.includes(n.id))) &&

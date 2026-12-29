@@ -59,9 +59,15 @@ export function guestFace(o) {
   mouth.position.set(0, 1.102, -0.119)
   mouth.rotation.z = Math.PI * 1.1
   o.add(mouth)
-  return (t, table) => {
-    const happy = table.status === 'eating' || table.status === 'bill'
-    const unhappy = !happy && table.patience < 42
+  return (t, table, person) => {
+    const happy = ['Vui vẻ', 'Hài lòng', 'Thích thú', 'Háo hức'].includes(
+      person?.mood,
+    )
+    const unhappy =
+      ['Thất vọng', 'Bực mình', 'Giận dữ', 'Sốt ruột', 'Mệt mỏi'].includes(
+        person?.mood,
+      ) ||
+      (!happy && table.patience < 42)
     mouth.rotation.z = unhappy ? 0.1 * Math.PI : 1.1 * Math.PI
     mouth.position.y = unhappy ? 1.073 : 1.102
     mouth.scale.y = happy ? 0.8 : 0.36
@@ -119,10 +125,7 @@ export function finishModel(body, id) {
       o.material.bumpScale = strand ? 0.003 : 0.00055
       o.material.roughness = strand ? 0.52 : 0.7
     }
-    if (
-      ![8, 9, 10, 17].includes(id) &&
-      (o.parent.userData.name || o.parent.name).includes('đồng phục')
-    ) {
+    if ((o.parent.userData.name || o.parent.name).includes('đồng phục')) {
       const vertices = []
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i),
@@ -158,14 +161,17 @@ export function finishModel(body, id) {
         )
     }
   }
-  let last = 0
-  return (t, moving) => {
-    const swing = moving ? 0.34 * Math.sin(t * 11 + id) : 0
-    if (last === swing) return
+  let last = 0,
+    previous = 0
+  return (t, moving, arm = 0, both = false) => {
+    const swing =
+      moving && ![8, 9, 10, 17].includes(id) ? 0.34 * Math.sin(t * 11 + id) : 0
+    if (last === swing && previous === arm) return
+    previous = arm
     last = swing
     for (const [pos, vs] of arms) {
       for (const [i, y, z, w] of vs) {
-        const angle = swing * w
+        const angle = swing * w + (both || w > 0 ? arm * Math.abs(w) : 0)
         pos.setY(i, 1.43 + (y - 1.43) * Math.cos(angle) - z * Math.sin(angle))
         pos.setZ(i, (y - 1.43) * Math.sin(angle) + z * Math.cos(angle))
       }

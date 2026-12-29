@@ -67,6 +67,7 @@ export function weather(g) {
     const dest = s.tables.find(
       (x) =>
         !x.rot &&
+        !x.off &&
         x.status === 'empty' &&
         x.seats >= t.party &&
         !s.plan.slice(s.arrivalIndex).some((a) => a.id === x.id),
@@ -86,11 +87,15 @@ export function weather(g) {
       'patience',
       'vip',
       'spoken',
+      'person',
+      'others',
     ]) {
       const val = t[key]
       t[key] = dest[key]
       dest[key] = val
     }
+    for (const tray of Object.values(s.trays || {}))
+      if (tray?.table === from) tray.table = to
     if (s.carry?.table === from) s.carry.table = to
     for (const a of s.assignments)
       if (a.table === from) {
