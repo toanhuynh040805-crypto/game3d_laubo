@@ -1,3 +1,4 @@
+import { shower, guestFace, finishModel } from './life.js'
 import { decorate, street } from './lighting.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -78,6 +79,10 @@ export async function load(canvas) {
       m.metalness *= 0.3
     }
   })
+  const rain = shower(scene),
+    expressions = new Map()
+  for (const group of Object.values(guests))
+    for (const o of group) expressions.set(o, guestFace(o))
   street(scene)
   const updateLight = decorate(scene, root)
   const shadow = footShadow()
@@ -105,7 +110,7 @@ export async function load(canvas) {
     tailor(body, r)
     uniform(body, r)
     body.add(shadow.clone())
-    return { body, ...r }
+    return { body, swing: finishModel(body, r.id), ...r }
   })
   const preview = models.map((m) => {
     let o = m.body.clone()
@@ -189,6 +194,7 @@ export async function load(canvas) {
       preview.forEach((o, i) => (o.visible = i === index))
       const o = preview[index],
         h = models[index].height
+      models[index].swing(t, false)
       animate(o, t, index, false)
       o.rotation.set(0, Math.PI + angle, 0)
       const portrait = innerWidth < innerHeight,
@@ -208,6 +214,7 @@ export async function load(canvas) {
     draw(game, pos, yaw, pitch, heading, moving, target, t) {
       camera.clearViewOffset()
       updateLight(game, t)
+      rain(game.s.biz.rain, t)
       for (const m of models) {
         const me = m.id === game.player.id,
           p = me
@@ -222,6 +229,9 @@ export async function load(canvas) {
           -p.y,
         )
         m.body.rotation.set(0, -p.yaw, 0)
+        m.body.visible =
+          me || ![13, 14, 15].includes(m.id) || game.s.biz.hires.includes(m.id)
+        m.swing(t, walking)
         animate(m.body, t, m.id, walking)
       }
       for (const table of game.s.tables) {
@@ -233,6 +243,7 @@ export async function load(canvas) {
         const group = guests[table.id] || []
         group.forEach((o, i) => {
           o.visible = i < table.party
+          if (o.visible) expressions.get(o)(t, table)
           if (o.visible)
             o.scale.setScalar(table.status === 'arriving' ? 0.001 : 1)
         })

@@ -1,3 +1,4 @@
+import { api } from './rooms.mjs'
 import { createServer } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
@@ -19,6 +20,7 @@ const MIME = {
 }
 createServer(async (req, res) => {
   try {
+    if (req.url === '/room') return api(req, res)
     if (!['GET', 'HEAD'].includes(req.method)) {
       res.writeHead(405)
       res.end()

@@ -22,6 +22,11 @@ export function plan(mode, seed) {
       vip: i % 5 === 2,
     })
   }
+  // Seat one group on the terrace just before the storm.
+  const idx = list.findLastIndex((a) => a.minute < 75)
+  const old = list.find((a) => a.id === 'T25')
+  if (old) old.id = list[idx].id
+  list[idx].id = 'T25'
   return list
 }
 export const incidents = [

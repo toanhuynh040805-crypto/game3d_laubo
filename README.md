@@ -35,3 +35,21 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 - Nút phía trên Vào ca để đổi độ khó. Bàn, món và nhóm VIP được chọn lại mỗi ca. Thu tiền trong 78 phút trò chơi tính từ khi nhóm vào quán để tăng chuỗi và tiền boa. Tiền boa được thống kê riêng. Kỷ lục điểm lưu theo vai và chế độ trên thiết bị.
 - Nút Sơ đồ để chọn việc theo bàn. Hỗ trợ để ưu tiên bếp và nước hoặc kéo dài thời gian chờ. Có ba quyết định trong ca ở phút 57, 136 và 220. Tạm dừng để xem nhật ký và thay đổi độ phân giải.
 - Tạo ánh sáng, bóng tiếp xúc, vân gỗ và hơi nóng trong src/lighting.js. Luật thử thách trong src/challenge.js. Hình học gốc giữ nguyên, bổ sung chi tiết áo khi chạy.
+
+## Bản 0.3 • Ca mưa & chơi chung
+
+### Chơi chung từ 2 đến 4 thiết bị
+
+1. Một máy chạy npm run dev. Dùng Wi-Fi riêng đáng tin cậy và truy cập địa chỉ IP máy chủ như phần trên. Mọi người cần mở cùng máy chủ.
+2. Ở màn hình chọn người, chọn độ khó, nhấn **Chơi chung → Tạo phòng**. Bạn bè chọn nhân vật, bấm **Chơi chung**, nhập mã sáu số rồi **Vào phòng**. Nhân vật trùng được đổi tự động.
+3. Chủ phòng bấm **Mở ca**. Mỗi người chọn một phiếu việc trong thanh cuộn ngang. Máy tự điều khiển nhân vật đến nơi, xử lý rồi mở việc kế tiếp. Bất kỳ vai nào cũng có thể nhận phiếu. Các máy cùng chia sẻ bàn, thời gian, điểm và doanh thu. Nếu chọn cùng lúc, máy chủ chỉ giao việc cho một người.
+4. Rời phòng chuyển quyền cho người kế tiếp. Phòng tạm trong bộ nhớ, không khôi phục sau khi tắt máy chủ. Người mất kết nối quá 90 giây có thể cần nhập mã lại. Không đưa máy chủ LAN này lên Internet.
+
+Chơi chung là chế độ phối hợp nhận phiếu, không dùng joystick, không tạm dừng, không có bảng mua hàng hoặc sự kiện lựa chọn của chơi đơn. Máy chủ tự nhập khi thiếu hàng. Âm thanh môi trường dùng trong chơi đơn.
+
+### Chơi đơn
+
+- **Quán** hiển thị tồn kho, tổng chi nhập, lương và lãi tiền mặt của ca. Kho mở đầu gồm 10 phần món và 32 ly. Thiếu hàng sẽ nhập gấp và cộng phí. Mỗi lần đào tạo chỉ có tác dụng trong ca, tối đa 3 bậc. NV13–15 là nhân viên tăng cường có thể thuê, trừ người đang chơi. Lương tự trừ vào chi phí.
+- Đứng gần bàn và chọn **Trò chuyện** để trả lời khách một lần mỗi nhóm. Trả lời phù hợp được 15 điểm. Hỗ trợ âm thanh trình duyệt, có thể tắt trong menu tạm dừng.
+- Mưa từ 18:15 đến 19:45 theo đồng hồ mô phỏng. Khách ở hiên chuyển sang bàn trong nhà còn trống nếu có, giữ lại đơn, khay và thanh toán. Xem nhật ký để biết bàn mới.
+- Dữ liệu kinh tế là giả lập. Số liệu theo từng ca, chưa có cơ sở dữ liệu liên ca.

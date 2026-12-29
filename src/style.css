@@ -396,3 +396,84 @@ h1 {
     transform: translateY(50%);
   }
 }
+#choice > #coop,
+#choice > #mode {
+  width: 49%;
+  font-size: 13px;
+  padding: 7px 2px;
+}
+#biz {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(var(--bottom) + 112px);
+}
+#team {
+  padding: 16px;
+  background: linear-gradient(
+    #130a05ba,
+    transparent 28%,
+    transparent 62%,
+    #130a05db
+  );
+}
+#teamInfo,
+#members,
+#teamStatus {
+  font-weight: 700;
+  text-shadow: 0 2px 4px #000;
+  max-width: 78%;
+  font-size: 14px;
+}
+#members {
+  color: #ffce80;
+  margin-top: 6px;
+}
+#exitTeam {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+#teamJobs {
+  position: absolute;
+  bottom: var(--bottom);
+  display: flex;
+  gap: 7px;
+  width: 90%;
+  overflow: auto;
+  pointer-events: auto;
+  touch-action: pan-x;
+}
+#teamJobs button {
+  white-space: nowrap;
+}
+#teamStatus {
+  position: absolute;
+  bottom: calc(var(--bottom) + 65px);
+}
+#code {
+  font-size: 18px;
+  border: 0;
+  border-radius: 12px;
+  width: 100%;
+  padding: 14px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-height: 450px) {
+  #biz {
+    right: calc(var(--edge) + 142px);
+    bottom: var(--bottom);
+  }
+}
+#talk {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--bottom) + 128px);
+  background: #17645a;
+}
+@media (max-height: 450px) {
+  #talk {
+    bottom: calc(var(--bottom) + 62px);
+    left: calc(var(--edge) + 132px);
+  }
+}

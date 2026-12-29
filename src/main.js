@@ -1,3 +1,7 @@
+import { setupRoom } from './coop.js'
+import { buy, profit, conversation, answer } from './business.js'
+import { ROSTER as staff } from './roster.js'
+import { audioStart, toggle, ambience, cue } from './ambience.js'
 import { modes, incidents, decide, support } from './challenge.js'
 import { load } from './view.js'
 import { ROSTER, ROLE_LABEL } from './roster.js'
@@ -104,6 +108,7 @@ const tasks = {
   runner: 'Lấy nước từ quầy rồi mang đến đúng bàn.',
 }
 function start(saved) {
+  audioStart()
   if (saved) {
     g.s = new Shift(saved.state).s
     mode = g.s.mode
@@ -173,7 +178,8 @@ function report() {
     money(g.s.tips) +
     ' · Kỷ lục ' +
     record() +
-    ' điểm</p>'
+    ' điểm</p>' +
+    ledger()
   )
 }
 function pause() {
@@ -189,6 +195,13 @@ function pause() {
       },
     ],
     ['Nhật ký ca', journal],
+    [
+      'Âm thanh · ' + (sound ? 'Bật' : 'Tắt'),
+      () => {
+        sound = toggle()
+        pause()
+      },
+    ],
     ['Lưu và về menu', menu],
   ])
 }
@@ -296,6 +309,7 @@ const label = (j) =>
         ? 'Xác nhận thu'
         : JOB_LABEL[j.type]
 function feedback(r) {
+  cue(r.ok)
   notice = r.message
   until = performance.now() + 1900
   route = []
@@ -374,6 +388,10 @@ function act() {
     popup(
       'Order · ' + id,
       '<p>' +
+        (t.patience < 50
+          ? '“Mình chờ lâu rồi, cho mình xin'
+          : '“Cho bàn mình') +
+        ' ' +
         r.foodQty +
         ' × ' +
         MENU_BY_ID[r.food].name +
@@ -381,7 +399,7 @@ function act() {
         r.drinkQty +
         ' × ' +
         MENU_BY_ID[r.drink].name +
-        '</p><select id="food">' +
+        ' nhé!”</p><select id="food">' +
         options(MENU.foods) +
         '</select><select id="drink">' +
         options(MENU.drinks) +
@@ -446,7 +464,24 @@ function act() {
 }
 $('action').onclick = act
 function tick(dt, now) {
+  const rain = g.s.biz.rain,
+    moved = g.s.biz.relocated.length
   g.advance(dt * speed)
+  if (rain !== g.s.biz.rain || moved !== g.s.biz.relocated.length) {
+    route = []
+    selected = ''
+    notice = g.s.biz.rain
+      ? 'Mưa · ' +
+        (g.s.biz.relocated
+          .slice(moved)
+          .map((pair) => pair.join(' → '))
+          .join(', ') || 'Khách vào sảnh')
+      : 'Mưa đã tạnh'
+    until = now + 3200
+  }
+  $('biz').textContent =
+    'Quán' + (g.s.biz.food < 3 || g.s.biz.drink < 8 ? ' !' : '')
+
   g.drain()
   if (g.time >= aiTime) {
     assist()
@@ -491,7 +526,7 @@ function tick(dt, now) {
   let x = joy[0] + (keys.KeyD || 0) - (keys.KeyA || 0),
     y = joy[1] + (keys.KeyW || 0) - (keys.KeyS || 0)
   let moving = false,
-    d = dt * 3.5
+    d = dt * 3.5 * (1 + 0.15 * (g.s.biz.levels[g.player.id] || 0))
   if (Math.hypot(x, y) > 0.1) {
     route = []
     heading = yaw + Math.atan2(x, y)
@@ -544,9 +579,22 @@ function tick(dt, now) {
           j.patience +
           '%'
         : g.s.events[0]?.message || 'Đợi khách'
+  $('talk').hidden = !nearGuest()
   view.draw(g, pos, yaw, pitch, heading, moving, j?.target, now / 1000)
 }
+let sound = true
+const teamFrame = setupRoom(view, popup, () => ({
+  actor: ROSTER[index].id,
+  mode,
+}))
 function frame(now) {
+  if (teamFrame(now)) {
+    ambience(false, false)
+    requestAnimationFrame(frame)
+    return
+  }
+  ambience(g.s.biz.rain, playing && !panel.open)
+
   const dt = Math.max(0.001, Math.min(0.15, (now - last) / 1000))
   last = now
   if (!playing)
@@ -647,4 +695,107 @@ $('map').onclick = () => {
       if (!near(j)) go(j)
       else act()
     }
+}
+function ledger() {
+  const s = g.s,
+    b = s.biz
+  return (
+    '<p>Nhập hàng ' +
+    money(b.purchases) +
+    ' · Lương ' +
+    money(b.wages) +
+    ' · Đào tạo ' +
+    money(b.training) +
+    '</p><p><b>Lãi sau chi phí và boa ' +
+    money(profit(s)) +
+    '</b></p>'
+  )
+}
+function manage() {
+  const b = g.s.biz
+  const transact = (item, id) => {
+    buy(g.s, item, id)
+    save()
+    manage()
+  }
+  popup(
+    'Vận hành quán',
+    '<p>Kho còn ' +
+      b.food +
+      ' phần món và ' +
+      b.drink +
+      ' ly. Hết hàng sẽ tự nhập gấp, phụ thu 40.000 đ mỗi lô.</p>' +
+      ledger(),
+    [
+      ['Thêm 5 phần · 225.000 đ', () => transact('food')],
+      ['Thêm 16 ly · 60.000 đ', () => transact('drink')],
+      ['Nhân sự & đào tạo', crewMenu, true],
+      ['Đóng'],
+    ],
+  )
+}
+function crewMenu() {
+  const b = g.s.biz
+  const rows = staff
+    .map((m) => {
+      const id = m.id,
+        level = b.levels[id] || 0
+      if (
+        [13, 14, 15].includes(id) &&
+        id !== g.player.id &&
+        !b.hires.includes(id)
+      )
+        return [
+          'Thuê ' + m.name + ' · 65.000 đ',
+          () => {
+            buy(g.s, 'hire', id)
+            save()
+            crewMenu()
+          },
+        ]
+      if (
+        level >= 3 ||
+        (id === 16 && id !== g.player.id) ||
+        (id === 7 && id !== g.player.id)
+      )
+        return null
+      return [
+        m.name + ' · Bậc ' + level + ' → ' + (level + 1),
+        () => {
+          buy(g.s, 'train', id)
+          save()
+          crewMenu()
+        },
+      ]
+    })
+    .filter(Boolean)
+  popup(
+    'Nhân sự',
+    '<p>Đào tạo 40.000 đ mỗi bậc trong ca. Bạn đi nhanh hơn 15% hoặc đồng đội làm việc nhanh hơn 20% mỗi bậc.</p>',
+    [['Về quán', manage, true], ...rows],
+  )
+}
+$('biz').onclick = manage
+function nearGuest() {
+  return g.s.tables.find(
+    (t) => Math.hypot(pos[0] - t.x, pos[1] - t.y) < 2.2 && conversation(t),
+  )
+}
+$('talk').onclick = () => {
+  const t = nearGuest()
+  if (!t) return
+  const [q, yes, no] = conversation(t)
+  const pick = (ok) => {
+    answer(g, t, ok)
+    notice = g.s.events[0].message
+    until = performance.now() + 2200
+    cue(ok)
+    save()
+  }
+  const replies = [
+    [yes, () => pick(true)],
+    [no, () => pick(false)],
+  ]
+  if (Math.random() < 0.5) replies.reverse()
+  popup('Khách · ' + t.id, '<p>“' + q + '”</p>', [...replies, ['Để sau']])
 }

@@ -1,3 +1,4 @@
+import { business, consume, weather } from './business.js'
 import { modes, plan } from './challenge.js'
 import { TABLES, STATION, MENU, MENU_BY_ID, STATUS, clock } from './layout.js'
 import { ROSTER } from './roster.js'
@@ -55,6 +56,7 @@ export class Shift {
   fresh(playerId = 8) {
     return {
       version: VERSION,
+      biz: business(),
       mode: 'normal',
       plan: copy(groupSchedule),
       help: 3,
@@ -133,6 +135,7 @@ export class Shift {
       party = Math.min(t.seats, 2 + (i % 3))
     Object.assign(t, {
       status: 'arriving',
+      spoken: false,
       vip: !!a.vip,
       entered: this.time,
       party,
@@ -165,6 +168,7 @@ export class Shift {
       let a = this.s.plan[this.s.arrivalIndex++]
       this.spawn(a.id, a)
     }
+    weather(this)
     for (const t of this.s.tables) {
       if (t.status === 'arriving' && this.time >= t.arrival.end) {
         t.status = 'waiting'
@@ -272,6 +276,7 @@ export class Shift {
     }
     const f = MENU_BY_ID[food],
       d = MENU_BY_ID[drink]
+    consume(this, foodQty, drinkQty)
     const orderId = 'HD' + String(this.s.nextOrder++).padStart(3, '0')
     t.order = {
       id: orderId,
@@ -465,7 +470,7 @@ export class Shift {
         a.patience - b.patience,
     )
   }
-  assign(id, type, auto = false) {
+  assign(id, type, auto = false, actor = null) {
     if (!auto && this.player.role !== 'manager')
       return { ok: false, message: 'Chỉ quản lý có thể phân công.' }
     const t = this.table(id)
@@ -484,8 +489,12 @@ export class Shift {
     }[type]
     const npc = ROSTER.filter(
       (n) =>
-        n.id !== this.s.playerId &&
-        roles.includes(n.role) &&
+        (actor !== null
+          ? n.id === actor
+          : n.id !== this.s.playerId &&
+            roles.includes(n.role) &&
+            (![13, 14, 15].includes(n.id) ||
+              this.s.biz.hires.includes(n.id))) &&
         !this.s.assignments.some((a) => a.npc === n.id),
     ).sort(
       (a, b) =>
@@ -515,7 +524,11 @@ export class Shift {
         return { ok: false, message: 'Không tìm được tuyến cho nhân viên.' }
       way.push(...p.slice(1))
     }
-    const duration = Math.max(4, pathLength(way) / 2.3 + 2)
+    const duration = Math.max(
+      4,
+      pathLength(way) / (2.3 * (1 + 0.2 * (this.s.biz.levels[npc.id] || 0))) +
+        2,
+    )
     this.s.assignments.push({
       npc: npc.id,
       table: id,
@@ -559,6 +572,16 @@ export class Shift {
         '.',
       r.ok ? 'success' : 'info',
     )
+  }
+  redirect(a, dest) {
+    const p = this.staffPosition(a.npc),
+      start = [p.x, p.y]
+    const extra = findPath(start, approach(dest, start))
+    if (extra.length) {
+      a.path = extra
+      a.start = this.time
+      a.due = Math.max(a.due, this.time + pathLength(extra) / 2.3 + 1)
+    }
   }
   staffPosition(id) {
     const a = this.s.assignments.find((a) => a.npc === id)
