@@ -256,10 +256,10 @@ export const TABLES = [
 export const STATIONS = [
   {
     id: 'kitchen',
-    name: 'Bếp · nhận món',
-    short: 'BẾP',
-    x: 1.0,
-    y: 28.05,
+    name: 'Bàn ra món / mang về',
+    short: 'BÀN RA MÓN',
+    x: -2.85,
+    y: 19.86,
     kind: 'food',
   },
   {
@@ -281,22 +281,7 @@ export const STATIONS = [
   { id: 'entry', name: 'Cửa vào', short: 'CỬA', x: 0, y: -1.55, kind: 'entry' },
 ]
 export const STATION = Object.fromEntries(STATIONS.map((s) => [s.id, s]))
-export const MENU = {
-  foods: [
-    { id: 'laubo', name: 'Lẩu bò Nhà Gỗ', price: 239000, prep: 9 },
-    { id: 'lauduoi', name: 'Lẩu đuôi bò', price: 299000, prep: 13 },
-    { id: 'goibo', name: 'Gỏi bò', price: 109000, prep: 7 },
-    { id: 'balau', name: 'Bò nhúng', price: 149000, prep: 10 },
-  ],
-  drinks: [
-    { id: 'tra', name: 'Trà đá', price: 5000, prep: 3 },
-    { id: 'nuocngot', name: 'Nước ngọt', price: 18000, prep: 4 },
-    { id: 'suoi', name: 'Nước suối', price: 12000, prep: 3 },
-  ],
-}
-export const MENU_BY_ID = Object.fromEntries(
-  [...MENU.foods, ...MENU.drinks].map((x) => [x.id, x]),
-)
+export { MENU, MENU_BY_ID } from './menu.js'
 export const STATUS = {
   empty: 'Trống',
   arriving: 'Khách đang vào',

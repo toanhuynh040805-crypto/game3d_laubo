@@ -64,6 +64,7 @@ test('Co-op shares one outcome and rejects a second player resolving the same ca
     command({ code: a.code, token: p.token, op, cmd, args }, 3000000)
   call(a, 'start')
   const q = a.state.tables[1].request
+  call(b, 'play', 'menu', ['T02'])
   call(b, 'play', 'order', ['T02', q.food, q.foodQty + 1, q.drink, q.drinkQty])
   const first = call(b, 'play', 'case', ['T02', 'punch'])
   const other = call(a, 'play', 'case', ['T02', 'kick'])

@@ -1,3 +1,4 @@
+import { handMenu, nudge } from './service.js'
 import { editTables, gesture, resolveCase, strikes } from './social.js'
 import { answer, buy, conversation } from './business.js'
 import { support, decide } from './challenge.js'
@@ -21,6 +22,10 @@ export function operate(g, cmd, ...args) {
     message: 'Việc đã thay đổi hoặc không thuộc vai của bạn',
   }
   const ok = (message) => ({ ok: true, message })
+  if (cmd === 'nudge') return nudge(g, a, id, k)
+  if (cmd === 'menu') return handMenu(g, t, a)
+  if (cmd === 'order' && !t?.menuGiven)
+    return { ok: false, message: 'Hãy đưa menu cho khách trước' }
   if (cmd === 'layout')
     return a === 7 && editTables(g, id)
       ? ok('Đã cập nhật sơ đồ')

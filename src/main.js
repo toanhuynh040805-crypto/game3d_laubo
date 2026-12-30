@@ -1,3 +1,4 @@
+import { menuView } from './menu.js'
 import { operate, covers } from './actions.js'
 import {
   layoutOf,
@@ -192,7 +193,11 @@ function report() {
     s.completed +
     ' / ' +
     modes[mode].goal +
-    ' nhóm đã thanh toán · ' +
+    ' nhóm tại bàn · ' +
+    (g.s.stats.toGo || 0) +
+    ' đơn mang về (' +
+    money(g.s.stats.toGoSales || 0) +
+    ') · ' +
     s.lost +
     ' nhóm bỏ về</p><p>Doanh thu ' +
     money(s.revenue) +
@@ -335,14 +340,16 @@ const current = () => {
 const label = (j) =>
   g.s.carry
     ? 'Giao khay'
-    : g.player.id === 16
-      ? 'Soạn nước'
-      : j.target.id === 'cashier'
-        ? 'Xác nhận thu'
-        : JOB_LABEL[j.type]
+    : j.type === 'order' && !g.table(j.table).menuGiven
+      ? 'Đưa menu'
+      : g.player.id === 16
+        ? 'Soạn nước'
+        : j.target.id === 'cashier'
+          ? 'Xác nhận thu'
+          : JOB_LABEL[j.type]
 function perform(cmd, ...args) {
   if (online) return net.play(cmd, args)
-  if (cmd === 'case') g.s.staffHome[g.player.id] = [...pos]
+  if (cmd === 'case' || cmd === 'nudge') g.s.staffHome[g.player.id] = [...pos]
   const result = operate(g, cmd, ...args)
   if (cmd === 'layout' && result.ok)
     try {
@@ -360,6 +367,17 @@ function feedback(r) {
   route = []
   selected = ''
   save()
+  if (r.ok && r.message.startsWith('Đã đưa menu')) {
+    const hand = g
+      .jobs()
+      .find(
+        (j) =>
+          j.type === 'order' &&
+          g.table(j.table)?.hand?.actor === g.player.id &&
+          g.time - g.table(j.table).hand.start < 2,
+      )
+    if (hand) selected = hand.key
+  }
   if (r.ok) navigator.vibrate?.(30)
 }
 function near(j) {
@@ -397,6 +415,11 @@ $('list').onclick = () => {
     '<p>' +
       tasks[g.player.role] +
       '</p>' +
+      (g.s.counter?.party
+        ? '<p>Thu ngân · Mang về · ' +
+          MENU_BY_ID[g.s.counter.request.food].name +
+          '</p>'
+        : '') +
       (!q.length ? '<p>Đang chờ đồng đội hoặc khách.</p>' : ''),
     [...rows, ['Đóng']],
   )
@@ -427,9 +450,21 @@ function act() {
   if (g.s.carry) return perform('deliver', id)
   const options = (items) =>
     items
-      .map((m) => '<option value="' + m.id + '">' + m.name + '</option>')
+      .map(
+        (m) =>
+          '<option value="' +
+          m.id +
+          '">' +
+          m.name +
+          ' · ' +
+          money(m.price) +
+          '</option>',
+      )
       .join('')
   if (k === 'order') {
+    if (!t.menuGiven) return perform('menu', id)
+    if (t.hand && g.time - t.hand.start < 1)
+      return feedback({ ok: false, message: 'Khách đang xem menu…' })
     popup(
       'Order · ' + tableName(t),
       '<p>' +
@@ -440,6 +475,7 @@ function act() {
         r.foodQty +
         ' × ' +
         MENU_BY_ID[r.food].name +
+        (r.extra ? '<br>+ ' + MENU_BY_ID[r.extra].name + ' (tự kèm)' : '') +
         '<br>' +
         r.drinkQty +
         ' × ' +
@@ -448,7 +484,9 @@ function act() {
         options(MENU.foods) +
         '</select><select id="drink">' +
         options(MENU.drinks) +
-        '</select>',
+        '</select><details><summary>Xem menu và giá</summary>' +
+        menuView() +
+        '</details>',
       [
         [
           'Gửi đơn',
@@ -470,7 +508,20 @@ function act() {
     let pay = (m) => perform('requestPayment', id, m)
     popup(
       t.order.id + ' · ' + tableName(t),
-      '<p>' + money(t.order.total) + '</p>',
+      '<p>' +
+        MENU_BY_ID[t.order.food.id].name +
+        ' × ' +
+        t.order.food.qty +
+        (t.order.food.extra
+          ? '<br>' + MENU_BY_ID[t.order.food.extra].name
+          : '') +
+        '<br>' +
+        MENU_BY_ID[t.order.drink.id].name +
+        ' × ' +
+        t.order.drink.qty +
+        '<br><b>' +
+        money(t.order.total) +
+        '</b></p>',
       [
         ...(t.payment
           ? [
@@ -585,7 +636,11 @@ function tick(dt, now) {
     route = []
   }
   let moving = false,
-    d = dt * 3.5 * (1 + 0.15 * (g.s.biz.levels[g.player.id] || 0))
+    d =
+      dt *
+      3.5 *
+      ((g.s.boost?.[g.player.id] || 0) > g.time ? 1.35 : 1) *
+      (1 + 0.15 * (g.s.biz.levels[g.player.id] || 0))
   if (Math.hypot(x, y) > 0.1) {
     route = []
     heading = yaw + Math.atan2(x, y)
@@ -625,7 +680,8 @@ function tick(dt, now) {
       : near(j)
         ? label(j)
         : 'Đi tới ' + (j.target.short || tableName(g.table(j.table)))
-  $('list').textContent = 'Công việc · ' + jobs().length
+  $('list').textContent =
+    'Công việc · ' + jobs().length + (g.s.counter?.party ? ' • 🛍' : '')
   $('tip').textContent =
     now < until
       ? notice
@@ -638,6 +694,10 @@ function tick(dt, now) {
           j.patience +
           '%'
         : display(g.s.events[0]?.message || 'Đợi khách')
+  const boost = g.s.boost?.[g.player.id] - g.time
+  if (boost > 0)
+    $('tip').textContent =
+      'Đồng nghiệp hối việc · Tốc độ +35% · ' + Math.ceil(boost) + 's'
   const guest = nearGuest(),
     issues = g.s.tables.filter(pending).length
   $('map').textContent = issues ? 'Sơ đồ · ! ' + issues : 'Sơ đồ'
@@ -939,12 +999,42 @@ $('emote').onclick = () =>
       (g.s.personal?.[g.player.id] || 0) +
       '</p>',
     [
+      ['Hối đồng nghiệp', hurry, true],
+      ['Xem menu', () => popup('Thực đơn', menuView(), [['Đóng']])],
       ...Object.entries(moves)
         .filter(([k]) => !strikes.includes(k))
         .map(([k, v]) => [v, () => perform('pose', k)]),
       ['Đóng'],
     ],
   )
+function hurry() {
+  const nearby = ROSTER.filter(
+    (m) =>
+      m.id !== g.player.id &&
+      (![13, 14, 15].includes(m.id) ||
+        g.s.biz.hires.includes(m.id) ||
+        g.s.online?.includes(m.id)),
+  ).filter((m) => {
+    const p = g.staffPosition(m.id)
+    return Math.hypot(p.x - pos[0], p.y - pos[1]) <= 1.9
+  })
+  popup(
+    'Hối đồng nghiệp',
+    '<p>Đứng trong phạm vi 1,9 m. Đồng nghiệp đang làm việc sẽ hoàn thành nhanh hơn, người chơi được tăng tốc trong 6 giây.</p>',
+    [
+      ...nearby.map((m) => [
+        m.name,
+        () =>
+          popup(m.name, '<p>Chọn cách nhắc việc</p>', [
+            ['Vỗ vai', () => perform('nudge', m.id, 'tap')],
+            ['Thúc nhẹ', () => perform('nudge', m.id, 'push')],
+            ['Đóng'],
+          ]),
+      ]),
+      ['Đóng'],
+    ],
+  )
+}
 function nearGuest() {
   const near = g.s.tables.filter(
     (t) => Math.hypot(pos[0] - t.x, pos[1] - t.y) < 2.2,
@@ -1009,6 +1099,9 @@ function talk(t) {
   ]
   if (Math.random() < 0.5) replies.reverse()
   popup('Khách · ' + tableName(t), bio + '<p>“' + q + '”</p>', [
+    ...(g.player.id <= 15 && t.status === 'waiting' && !t.menuGiven
+      ? [['Đưa menu', () => perform('menu', t.id), true]]
+      : []),
     ...replies,
     ['Để sau'],
   ])

@@ -87,6 +87,8 @@ export function weather(g) {
       'patience',
       'vip',
       'spoken',
+      'menuGiven',
+      'hand',
       'person',
       'others',
     ]) {

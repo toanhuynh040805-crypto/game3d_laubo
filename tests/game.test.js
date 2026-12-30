@@ -1,3 +1,4 @@
+import { operate } from '../src/actions.js'
 import { Shift } from '../src/game.js'
 import { TABLES, STATIONS } from '../src/layout.js'
 import { ROSTER } from '../src/roster.js'
@@ -17,6 +18,8 @@ test('Order, tray, save, wrong table, payment and clean', () => {
   g.advance(4)
   const id = 'T02',
     q = g.table(id).request
+  assert.ok(!g.order(id, q.food, q.foodQty, q.drink, q.drinkQty).ok)
+  assert.ok(operate(g, 'menu', id).ok)
   assert.ok(!g.order(id, q.food, 8, q.drink, 1).ok)
   assert.ok(g.order(id, q.food, q.foodQty, q.drink, q.drinkQty).ok)
   assert.ok(!g.pickup(id, 'food').ok)

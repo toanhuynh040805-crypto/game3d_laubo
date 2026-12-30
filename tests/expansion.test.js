@@ -1,3 +1,4 @@
+import { operate } from '../src/actions.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Shift } from '../src/game.js'
@@ -13,6 +14,7 @@ test('Rain transfers the existing order, tray and NPC without double payment', (
   g.advance(4)
   const t = g.table('T25'),
     r = t.request
+  assert.ok(operate(g, 'menu', t.id).ok)
   assert.ok(g.order(t.id, r.food, r.foodQty, r.drink, r.drinkQty).ok)
   const ticket = t.order.id
   g.advance(18)

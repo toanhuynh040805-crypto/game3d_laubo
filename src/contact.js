@@ -311,6 +311,7 @@ export function director(guests) {
           q: guest.quaternion.clone(),
         })
       clip = {
+        actor: model.id,
         action: action.start,
         guest,
         seat,

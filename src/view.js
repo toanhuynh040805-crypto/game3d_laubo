@@ -1,3 +1,4 @@
+import { serviceView } from './serviceView.js'
 import { armRig, director } from './contact.js'
 import { pose, react, signs } from './gestures.js'
 import { shower, guestFace, finishModel } from './life.js'
@@ -70,6 +71,27 @@ export async function load(canvas) {
   root.traverse((o) => {
     const u = o.userData,
       n = u.name || o.name
+    // The GLB optimizer baked the two decorative bags into these static meshes.
+    // Lower only their vertices under the new pass surface.
+    if (o.isMesh && ['Static_merged_21', 'Static_merged_24'].includes(o.name)) {
+      const p = new T.Vector3(),
+        attr = o.geometry.attributes.position,
+        inverse = o.matrixWorld.clone().invert()
+      for (let i = 0; i < attr.count; i++) {
+        p.fromBufferAttribute(attr, i).applyMatrix4(o.matrixWorld)
+        if (
+          Math.abs(p.x + 2.88) < 0.55 &&
+          Math.abs(p.z + 20.94) < 0.21 &&
+          p.y > 1.024 &&
+          p.y < 1.62
+        ) {
+          p.y = 1.038
+          p.applyMatrix4(inverse)
+          attr.setXYZ(i, p.x, p.y, p.z)
+        }
+      }
+      attr.needsUpdate = true
+    }
     if (n.includes('hotpot and settings')) settings[n.slice(0, 3)] = o
     if (u.gameplay_type === 'Staff') crew[u.staff_id] = o
     if (u.role === 'customer') {
@@ -121,6 +143,7 @@ export async function load(canvas) {
       ...r,
     }
   })
+  const service = serviceView(scene, models, crew)
   const preview = models.map((m) => {
     let o = m.body.clone()
     studio.add(o)
@@ -137,29 +160,6 @@ export async function load(canvas) {
   )
   marker.renderOrder = 100
   scene.add(marker)
-  const tray = new T.Group()
-  scene.add(tray)
-  function disk(r, h, y, color) {
-    let o = new T.Mesh(
-      new T.CylinderGeometry(r, r * 0.88, h, 24),
-      new T.MeshStandardMaterial({ color }),
-    )
-    o.position.y = y
-    tray.add(o)
-    return o
-  }
-  disk(0.29, 0.035, 0, 0x653821)
-  const pot = disk(0.2, 0.16, 0.1, 0xd0bd99)
-  const soup = disk(0.185, 0.012, 0.18, 0xc34918)
-  const cups = [0, 1, 2, 3].map((i) => {
-    let m = disk(0.065, 0.19, 0.11, 0x91cac7)
-    m.position.set(
-      ((i % 2) - 0.5) * 0.18,
-      0.11,
-      (Math.floor(i / 2) - 0.5) * 0.18,
-    )
-    return m
-  })
   function animate(obj, t, id, moving) {
     const phase = t * 11 + id
     obj.traverse((o) => {
@@ -266,7 +266,7 @@ export async function load(canvas) {
         badge(table, pos, impacts.has(table.id))
         const plates = settings[table.id]
         if (plates) {
-          plates.visible = table.order?.food.status === 'delivered'
+          plates.visible = false
           plates.scale.setScalar(1)
         }
         const group = guests[table.id] || []
@@ -296,20 +296,7 @@ export async function load(canvas) {
           0,
         )
       }
-      tray.visible = !!game.s.carry && !staged.focus
-      if (tray.visible) {
-        pot.visible = soup.visible = game.s.carry.kind === 'food'
-        cups.forEach(
-          (c, i) => (c.visible = !pot.visible && i < game.s.carry.qty),
-        )
-        heading = -crew[game.player.id].rotation.y
-        tray.rotation.y = -heading
-        tray.position.set(
-          x + 0.48 * Math.sin(heading),
-          game.player.height * 0.57,
-          -y - 0.48 * Math.cos(heading),
-        )
-      }
+      const hand = service(game, t, reacting, staged.focus)
       marker.visible = !!target && !staged.focus
       if (target) {
         marker.position.set(target.x, 1.65 + Math.sin(t * 3) * 0.1, -target.y)
@@ -322,6 +309,19 @@ export async function load(canvas) {
         -y + d * Math.cos(yaw),
       )
       camera.lookAt(x + Math.sin(yaw) * 1.1, 0.96, -y - Math.cos(yaw) * 1.1)
+      if (hand || game.s.carry) {
+        const side = hand ? 1.48 : 1.02
+        const theta = hand ? -crew[game.player.id].rotation.y : yaw
+        const back = hand ? 1.24 : 1.82
+        const cx = x - back * Math.sin(theta) + side * Math.cos(theta),
+          cz = -y + back * Math.cos(theta) + side * Math.sin(theta)
+        camera.position.set(cx, hand ? 2.1 : 2.58 + pitch, Math.max(-21.47, cz))
+        camera.lookAt(
+          x + 0.6 * Math.sin(theta),
+          1.01,
+          -y - 0.6 * Math.cos(theta),
+        )
+      }
       staged.cameraShot(camera)
       document.getElementById('hud').classList.toggle('closeup', !!staged.focus)
       if (staged.focus?.sec >= 1.04) {

@@ -76,3 +76,10 @@ Mô hình V06 đã gồm đầu 3D cách điệu. Muốn chỉnh sâu trong Blen
 - Bấm bàn có dấu ! rồi đến gần, chọn **Phản ánh**. Đọc lời khách và phần quan sát. Có 8 câu trêu, 8 yêu cầu lạ, 4 nhầm lẫn, 6 lời phàn nàn theo bước phục vụ và trường hợp ghi sai đơn.
 - Chọn câu đáp theo tình huống khi khách đùa hoặc đưa yêu cầu lạ. Đối chiếu khi khách nhầm và xin lỗi nếu quán sai. Trong mỗi ca, từng nhóm câu ngẫu nhiên được rút hết trước khi lặp.
 - Nếu khách phản ánh đúng mà nhân viên đánh khách, khách có thể đẩy lại hoặc gạt tay tùy tính cách. Máy chủ chọn kết quả cho cả phòng. Hành vi đánh khách trừ 50 điểm một lần, kể cả khi khách không phản đòn. Lùi lại là chuyển động trong cảnh cận, không thay đổi vị trí điều khiển sau cảnh.
+
+### Phục vụ và khách mua mang về
+
+- **Hành động → Xem menu** hiển thị hai mặt thực đơn theo nhóm. Tại bàn, chọn **Đưa menu** trước khi nhận order. Nhân viên phục vụ cũng có thể đưa qua **Trò chuyện**. Món thêm đi kèm theo phiếu, cộng vào hóa đơn. Các phần cùng tên khác giá được phân biệt theo giá niêm yết.
+- Sau khi chế biến, nhân viên bếp đẩy xe ra **Bàn ra món** cạnh quầy thu ngân. Đợi xe đến rồi nhận khay, giao đúng bàn. Quầy nước vẫn xử lý riêng.
+- Từ 17:19 có khách mua mang về tại thu ngân. Chọn **Công việc → Mang về**, nhận đơn, chuyển món và nước về thu ngân, xác nhận thanh toán để giao túi. Mỗi lúc tiếp một đơn mang về. Doanh thu cộng chung và thống kê riêng, không tính vào mục tiêu số nhóm ăn tại bàn.
+- **Hành động → Hối đồng nghiệp** khi cách nhau tối đa 1,9 m. Vỗ vai hoặc thúc nhẹ để rút ngắn công việc đang được phân công hoặc tăng tốc di chuyển cho đồng đội. Thời gian chờ 8 giây ở tốc độ ×1. Hiệu ứng chạm có tia sáng, âm thanh ngắn, dùng chung thiết lập âm thanh của game.

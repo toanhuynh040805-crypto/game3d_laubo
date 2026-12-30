@@ -1,3 +1,4 @@
+import { GO, stations, openCounter, handMenu } from './service.js'
 import { editTables, personality, updateMood } from './social.js'
 import { business, consume, weather } from './business.js'
 import { modes, plan } from './challenge.js'
@@ -107,6 +108,7 @@ export class Shift {
     return ROSTER.find((n) => n.id === this.s.playerId) || ROSTER[1]
   }
   table(id) {
+    if (id === GO) return this.s.counter
     return this.s.tables.find((t) => t.id === id)
   }
   log(message, kind = 'info') {
@@ -133,12 +135,17 @@ export class Shift {
       return
     }
     const i = a.menu ?? this.s.arrivalIndex,
-      food = MENU.foods[(i * 3 + 1) % MENU.foods.length],
+      food = MENU.foods[(i === 4 || i === 5) && t.seats < 6 ? i - 2 : i % 12],
       drink = MENU.drinks[(i + 1) % MENU.drinks.length],
-      party = Math.min(t.seats, 2 + (i % 3))
+      party = Math.min(
+        t.seats,
+        food.style === 'pot' ? 2 + MENU.foods.indexOf(food) : 2 + (i % 3),
+      )
     Object.assign(t, {
       status: 'arriving',
       spoken: false,
+      menuGiven: false,
+      hand: null,
       person: personality(),
       others: Array.from({ length: party - 1 }, () => personality()),
       vip: !!a.vip,
@@ -148,7 +155,11 @@ export class Shift {
       patience: 100,
       request: {
         food: food.id,
-        foodQty: 1 + (party >= 5 ? 1 : 0),
+        extra:
+          this.s.arrivalIndex % 2
+            ? MENU.groups['Gọi thêm'][(this.s.arrivalIndex + i) % 13].id
+            : null,
+        foodQty: 1,
         drink: drink.id,
         drinkQty: party,
       },
@@ -174,7 +185,8 @@ export class Shift {
       this.spawn(a.id, a)
     }
     weather(this)
-    for (const t of this.s.tables) {
+    openCounter(this)
+    for (const t of stations(this)) {
       updateMood(t, this.time, (this.s.caseDeck ??= {}))
       if (t.status === 'arriving' && this.time >= t.arrival.end) {
         t.status = 'waiting'
@@ -218,7 +230,7 @@ export class Shift {
         this.s.combo = 0
         this.s.stats.satisfaction = Math.max(0, this.s.stats.satisfaction - 12)
         this.s.stats.score = Math.max(0, this.s.stats.score - 20)
-        t.status = 'dirty'
+        t.status = t.takeout ? 'empty' : 'dirty'
         t.order = null
         t.request = null
         t.party = 0
@@ -227,6 +239,12 @@ export class Shift {
       }
     }
     for (const a of [...this.s.assignments]) {
+      if (
+        a.type === 'order' &&
+        this.time >= a.due - 1.6 &&
+        !this.table(a.table)?.menuGiven
+      )
+        handMenu(this, this.table(a.table), a.npc)
       if (this.time >= a.due) {
         this.s.assignments = this.s.assignments.filter((x) => x !== a)
         const end = a.path.at(-1)
@@ -238,7 +256,9 @@ export class Shift {
       this.log('23:00 · Hết giờ nhận khách. Hoàn tất các bàn còn lại.', 'ready')
     if (
       this.time >= OVERTIME ||
-      (this.time >= END && this.s.tables.every((t) => t.status === 'empty'))
+      (this.time >= END &&
+        !this.s.counter?.party &&
+        this.s.tables.every((t) => t.status === 'empty'))
     ) {
       this.s.ended = true
       this.log('Ca làm việc đã kết thúc.', 'ready')
@@ -250,6 +270,8 @@ export class Shift {
   }
   order(id, food, foodQty, drink, drinkQty) {
     const t = this.table(id)
+    if (!t?.menuGiven)
+      return { ok: false, message: 'Hãy đưa menu cho khách trước' }
     if (!this.canOrder(id))
       return { ok: false, message: 'Bàn không ở trạng thái chờ order.' }
     if (
@@ -290,14 +312,24 @@ export class Shift {
       d = MENU_BY_ID[drink]
     consume(this, foodQty, drinkQty)
     const orderId = 'HD' + String(this.s.nextOrder++).padStart(3, '0')
+    const departure = Math.max(
+      this.time + Math.max(0.5, f.prep * this.s.cook + foodQty - 4),
+      this.s.chefFree || 0,
+    )
+    this.s.chefFree = departure + 6
     t.order = {
       id: orderId,
-      total: f.price * foodQty + d.price * drinkQty,
+      total:
+        f.price * foodQty +
+        d.price * drinkQty +
+        (MENU_BY_ID[r.extra]?.price || 0),
       food: {
         id: food,
+        extra: r.extra,
         qty: foodQty,
         status: 'preparing',
-        readyAt: this.time + f.prep * this.s.cook + foodQty,
+        depart: departure,
+        readyAt: departure + 4,
       },
       drink: {
         id: drink,
@@ -307,6 +339,7 @@ export class Shift {
       },
       created: this.time,
     }
+    t.hand = null
     t.status = 'ordered'
     t.since = this.time
     this.s.stats.score += 8
@@ -317,7 +350,18 @@ export class Shift {
     const t = this.table(id),
       p = t?.order?.[kind]
     if (t?.status !== 'ordered' || !p || p.status !== 'preparing') return false
-    p.readyAt = Math.min(p.readyAt, this.time + 1)
+    if (kind === 'food') {
+      if (this.time >= p.depart) return false
+      const next = Math.max(
+        this.time,
+        ...stations(this)
+          .map((x) => x.order?.food)
+          .filter((f) => f && f.depart < p.depart)
+          .map((f) => f.depart + 6),
+      )
+      p.depart = Math.min(next, p.depart)
+      p.readyAt = p.depart + 4
+    } else p.readyAt = Math.min(p.readyAt, this.time + 1)
     this.log(
       id + ' · Ưu tiên ' + (kind === 'food' ? 'bếp' : 'nước') + '.',
       'success',
@@ -334,7 +378,7 @@ export class Shift {
       this.locked(id, kind)
     )
       return { ok: false, message: 'Món chưa sẵn sàng hoặc đã được phân công.' }
-    this.s.carry = { table: id, kind, id: p.id, qty: p.qty }
+    this.s.carry = { table: id, kind, id: p.id, qty: p.qty, extra: p.extra }
     p.status = 'carried'
     this.log('Đã nhận ' + MENU_BY_ID[p.id].name + ' cho ' + id + '.', 'success')
     return { ok: true, message: 'Mang khay đến ' + id }
@@ -366,10 +410,12 @@ export class Shift {
       t.order.food.status === 'delivered' &&
       t.order.drink.status === 'delivered'
     ) {
-      t.status = 'eating'
+      t.status = t.takeout ? 'bill' : 'eating'
       t.since = this.time
       t.patience = 100
-      this.log(t.id + ' bắt đầu dùng món.')
+      this.log(
+        t.takeout ? 'Đã đóng gói · Chờ thu tiền' : t.id + ' bắt đầu dùng món.',
+      )
     }
     return { ok: true, message: 'Đã phục vụ ' + t.id }
   }
@@ -392,6 +438,16 @@ export class Shift {
     if (t?.status !== 'paying' || !t.order || !t.payment)
       return { ok: false, message: 'Không có hóa đơn chờ xác nhận.' }
     this.s.stats.revenue += t.order.total
+    if (t.takeout) {
+      this.s.stats.toGo = (this.s.stats.toGo || 0) + 1
+      this.s.stats.toGoSales = (this.s.stats.toGoSales || 0) + t.order.total
+      this.s.stats.score += 35
+      t.collected = this.time
+      t.party = 0
+      t.status = 'empty'
+      this.log('Đã giao túi mang về ' + t.order.id, 'success')
+      return { ok: true, message: 'Đã thu tiền và giao túi · +35 điểm' }
+    }
     this.s.stats.completed++
     const quick = this.time - (t.entered ?? t.since) <= 78
     this.s.combo = quick ? this.s.combo + 1 : 0
@@ -402,7 +458,7 @@ export class Shift {
     this.s.stats.score += tip / 1000 + (quick && t.vip ? 60 : 0)
     this.s.stats.score += 30
     this.s.stats.satisfaction = Math.min(100, this.s.stats.satisfaction + 2)
-    t.status = 'dirty'
+    t.status = t.takeout ? 'empty' : 'dirty'
     t.since = this.time
     t.party = 0
     this.log(id + ' · Hoàn tất ' + t.order.id + '.', 'success')
@@ -430,7 +486,7 @@ export class Shift {
   }
   jobs() {
     const q = []
-    for (const t of this.s.tables) {
+    for (const t of stations(this)) {
       const add = (type, target = t, detail = '') =>
         q.push({
           key: jobKey(t.id, type),
@@ -531,6 +587,7 @@ export class Shift {
             : type === 'bill'
               ? [STATION.cashier]
               : [t]
+    let firstLength
     for (const leg of legs) {
       let a = way.at(-1),
         b = approach(leg, a),
@@ -538,6 +595,7 @@ export class Shift {
       if (!p.length)
         return { ok: false, message: 'Không tìm được tuyến cho nhân viên.' }
       way.push(...p.slice(1))
+      firstLength ??= pathLength(way)
     }
     const duration = Math.max(
       4,
@@ -549,6 +607,7 @@ export class Shift {
       table: id,
       type,
       path: way,
+      via: firstLength / Math.max(0.01, pathLength(way)),
       start: this.time,
       due: this.time + duration,
     })

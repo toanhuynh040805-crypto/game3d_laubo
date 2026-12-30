@@ -627,3 +627,31 @@ dialog button {
 #hud.closeup #stats {
   opacity: 0;
 }
+.paper {
+  padding: 14px;
+  border-radius: 9px;
+  color: #302518;
+  background: #f1deb7;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.paper strong,
+.paper h3 {
+  color: #942e23;
+}
+.paper h3 {
+  margin: 10px 0 4px;
+  border-bottom: 2px solid #982e23;
+}
+.paper div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+dialog summary {
+  padding: 12px;
+  background: #583327;
+  border-radius: 12px;
+  cursor: pointer;
+}

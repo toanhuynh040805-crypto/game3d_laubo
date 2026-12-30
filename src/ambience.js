@@ -56,3 +56,20 @@ export function cue(ok) {
   o.start()
   o.stop(t + 0.25)
 }
+export function impactSound() {
+  if (!ctx || !enabled) return
+  const b = ctx.createBuffer(
+      1,
+      Math.floor(ctx.sampleRate * 0.145),
+      ctx.sampleRate,
+    ),
+    a = b.getChannelData(0)
+  for (let i = 0; i < a.length; i++)
+    a[i] = (Math.random() * 2 - 1) * Math.exp((-i * 6) / a.length)
+  const src = ctx.createBufferSource(),
+    f = ctx.createBiquadFilter()
+  f.frequency.value = 1900
+  src.buffer = b
+  src.connect(f).connect(master)
+  src.start()
+}

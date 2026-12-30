@@ -43,6 +43,7 @@ test('Separate trays, NV16 packs before NV17 collects, release on disconnect', (
   const r = send(0, 'poll').state.tables[1].request
   const order = ['order', 'T02', r.food, r.foodQty, r.drink, r.drinkQty]
   assert.equal(play(1, ...order).result.ok, false)
+  assert.ok(play(0, 'menu', 'T02').result.ok)
   assert.ok(play(0, ...order).result.ok)
   assert.equal(play(0, ...order).result.ok, false)
   wait(21000)
